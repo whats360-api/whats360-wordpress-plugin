@@ -6,12 +6,12 @@ From this point on, this file together with [CHANGELOG.md](CHANGELOG.md) and the
 
 | Version | Release date | Update type | Status | Release files |
 |---|---|---|---|---|
-| 1.2.0 | In test, not released | Minor: new AI tab and AI writer | Not submitted to WordPress.org | Not attached: awaiting release approval |
+| 1.2.0 | In test, not yet published | Minor: new AI tab and AI writer | Not submitted to WordPress.org | Not attached: awaiting release approval |
 | 1.1.7 | December 7, 2026 | Patch: delivery, duplicate guard, FluentCart and SureCart events | Uploaded to WordPress.org, under review | GitHub Release v1.1.7 |
 | 1.1.5 | December 6, 2026 | Patch: Terms of Use tab | Uploaded to WordPress.org, superseded | Not archived |
 | 1.0.0 | December 6, 2026 | First release | Uploaded to WordPress.org, superseded | Not archived |
 
-## 1.2.0 - in test
+## 1.2.0 - in test, not yet published
 
 - Version number: 1.2.0
 - Update type: minor. New features, no breaking change to settings or data.

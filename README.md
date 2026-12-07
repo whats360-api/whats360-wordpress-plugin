@@ -119,7 +119,6 @@ The custom message event has to be switched on in the Templates tab before the h
 - Whats360 terms: https://affiegy.com/whats360-terms/
 - Whats360 privacy policy: https://whats360.live/privacy
 - Product page: https://affiegy.com/whats360-notifications/
-
 - Support: 201030741766
 
 Notivane is the name of this plugin and of the brand behind it; Whats360 is the messaging service it sends through. Both belong to the same developer. This plugin is not affiliated with, endorsed by, or part of WordPress, WooCommerce or Automattic Inc.

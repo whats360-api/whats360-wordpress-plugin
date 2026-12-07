@@ -15,7 +15,7 @@ From this point on, the publishing and update records live on GitHub as well. `C
 7. **Update the user guides** (`USER_GUIDE.md`, `SETTINGS.md`, `docs/ui-reference.md`) when the UI or a feature changed. A tab or a setting that does not exist in the shipped build is never documented.
 8. **Update `COMPATIBILITY.md`** from the tests actually run, and mark anything untested as Needs Verification rather than assumed.
 9. **Create a new GitHub Release**, tagged `v<version>`, with the release notes taken from the changelog entry.
-10. **Attach the approved release file.** Attach the ZIP only when that version is cleared for public release. An unreleased build stays documented without a binary.
+10. **Attach the approved release file.** Attach the ZIP only when that version is cleared for public release. A build that is not yet published stays documented without a binary.
 11. **Review the documentation after publishing.** Open the published repository and read the changed files as a customer would.
 12. **Confirm there is no conflict** between the documentation and the actual version: version numbers, tab names, setting names, defaults, dates.
 

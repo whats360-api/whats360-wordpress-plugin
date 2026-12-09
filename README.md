@@ -4,6 +4,8 @@ Whats360 Notifications connects a WordPress site to your own Whats360 account an
 
 Messages go out from a device you own on your Whats360 account. Nothing is sent until you save an API token, accept the terms and switch on the events you want.
 
+The plugin's source is in [`src/`](src): the published 1.1.7 build, unpacked and unchanged. [docs/source-structure.md](docs/source-structure.md) records exactly where that tree came from, with its size and SHA-256.
+
 The plugin's name inside WordPress and on WordPress.org is **Notivane Order Alerts** (slug `notivane-order-alerts`, text domain `notivane-order-alerts`, admin menu entry **Order Alerts**). This repository documents that plugin.
 
 - Official product page: https://affiegy.com/whats360-notifications/
@@ -96,6 +98,12 @@ The full history, with what changed in each version, is in [CHANGELOG.md](CHANGE
 | [RELEASE_HISTORY.md](RELEASE_HISTORY.md) | The release record: version, date, type, status, files |
 | [docs/release-process.md](docs/release-process.md) | The update protocol that binds future releases |
 | [docs/public-sources.md](docs/public-sources.md) | Where every fact in this repository comes from |
+| [docs/source-structure.md](docs/source-structure.md) | The source tree, the classes, the path a message takes, and where the source came from |
+| [docs/hooks-and-events.md](docs/hooks-and-events.md) | The public hooks, the event keys, the webhook routes and the duplicate guard |
+| [docs/api-integration.md](docs/api-integration.md) | The API client: address, authentication, redaction, what leaves the site |
+| [docs/updates.md](docs/updates.md) | How a site gets a new version, and where 1.1.7 stands on WordPress.org |
+| [docs/package-files.md](docs/package-files.md) | Every file in the installable ZIP, entry by entry |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to propose a change, and the rules this repository keeps |
 
 ## The generic hook
 

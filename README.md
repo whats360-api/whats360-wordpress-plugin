@@ -9,6 +9,13 @@ Whats360 Notifications connects a WordPress site to your own Whats360 account an
 
 The plugin's name inside WordPress and on WordPress.org is **Notivane Order Alerts** (slug `notivane-order-alerts`, text domain `notivane-order-alerts`, admin menu entry **Order Alerts**). This repository documents that plugin.
 
+## About
+
+Website: https://whats360.live
+Email: info@whats360.live
+WhatsApp: +201030741766
+Support: https://whats360.live/user/tickets
+
 | Where to go | Address |
 |---|---|
 | User guide, PDF | https://github.com/whats360-api/whats360-wordpress-plugin/releases/download/v1.1.7/Notivane-Order-Alerts-1.1.7-User-Guide.pdf |

@@ -16,3 +16,17 @@ node_modules/
 vendor/
 .env
 *.log
+
+# Secrets and local config: prevention only. Nothing of this kind has ever been
+# committed to this repository.
+.env.*
+*.pem
+*.key
+id_rsa*
+.htpasswd
+auth.json
+credentials.json
+.npmrc
+config.php
+wp-config.php
+settings.local.php

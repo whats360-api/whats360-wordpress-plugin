@@ -81,6 +81,8 @@ Every tab, every field and every option is documented in [docs/ui-reference.md](
 
 The full history, with what changed in each version, is in [CHANGELOG.md](CHANGELOG.md) and [RELEASE_HISTORY.md](RELEASE_HISTORY.md). Release files are attached to GitHub Releases, not committed to the repository.
 
+User guide for 1.1.7, as a PDF: https://github.com/whats360-api/whats360-wordpress-plugin/releases/download/v1.1.7/Notivane-Order-Alerts-1.1.7-User-Guide.pdf
+
 ## Documentation
 
 | File | What it covers |

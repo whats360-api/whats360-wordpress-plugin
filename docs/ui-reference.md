@@ -298,4 +298,4 @@ A full international number, with + or 00 in front, is used as it is. A local nu
 
 ## Screenshots
 
-Screenshots of each tab are kept in [../assets/screenshots/](../assets/screenshots/) and indexed in [../assets/README.md](../assets/README.md).
+No screenshot is committed yet, and there is no `assets/screenshots/` folder in this repository. [../assets/README.md](../assets/README.md) names the twenty files that folder will hold, one per tab, and the rule each one follows; [source-structure.md](source-structure.md) records why none of the shipped screens has been captured for publication.

@@ -18,7 +18,8 @@ Support: https://whats360.live/user/tickets
 
 | Where to go | Address |
 |---|---|
-| User guide, PDF | https://github.com/whats360-api/whats360-wordpress-plugin/releases/download/v1.1.7/Notivane-Order-Alerts-1.1.7-User-Guide.pdf (the 1.1.7 edition; the 1.1.10 release carries the package only) |
+| User guide, PDF | https://github.com/whats360-api/whats360-wordpress-plugin/releases/download/v1.1.7/Notivane-Order-Alerts-1.1.7-User-Guide.pdf (the newest PDF, the 1.1.7 edition: 1.1.10 was published as the package only, so there is no 1.1.10 PDF) |
+| User guide, text | [USER_GUIDE.md](USER_GUIDE.md), in this repository, next to the 1.1.10 source |
 | Download the plugin | https://github.com/whats360-api/whats360-wordpress-plugin/releases/download/v1.1.10/notivane-order-alerts-1.1.10.zip |
 | Release notes | https://github.com/whats360-api/whats360-wordpress-plugin/releases/tag/v1.1.10 |
 | Product page | https://affiegy.com/whats360-notifications/ |

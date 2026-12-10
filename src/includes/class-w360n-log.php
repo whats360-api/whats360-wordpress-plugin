@@ -68,36 +68,213 @@ class W360N_Log {
 	}
 
 	/**
+	 * Keep the stored context inside the column and still valid JSON.
+	 *
+	 * Cutting the JSON text with mb_substr leaves half an object behind, and the
+	 * log screen then shows raw text instead of the fields. The context is
+	 * decoded, its long values are shortened, and it is encoded again.
+	 *
+	 * @param string $context The context as JSON.
+	 * @return string Valid JSON, within the column.
+	 */
+	private static function trim_context( $context ) {
+		$context = trim( (string) $context );
+
+		if ( '' === $context ) {
+			return '';
+		}
+
+		$decoded = json_decode( $context, true );
+
+		if ( ! is_array( $decoded ) ) {
+			return mb_substr( $context, 0, 4000 );
+		}
+
+		$shorten = static function ( $value, $depth = 0 ) use ( &$shorten ) {
+			if ( is_array( $value ) ) {
+				$out = array();
+
+				foreach ( $value as $key => $item ) {
+					$out[ $key ] = $depth > 4 ? '…' : $shorten( $item, $depth + 1 );
+				}
+
+				return $out;
+			}
+
+			if ( is_string( $value ) && mb_strlen( $value ) > 300 ) {
+				return mb_substr( $value, 0, 300 ) . '…';
+			}
+
+			return $value;
+		};
+
+		$decoded = $shorten( $decoded );
+		$json    = (string) wp_json_encode( $decoded );
+
+		if ( strlen( $json ) > 4000 ) {
+			// Still too big: drop the heaviest part and say so, rather than cut the text.
+			$decoded['response'] = array( 'trimmed' => true );
+			$json                = (string) wp_json_encode( $decoded );
+		}
+
+		return strlen( $json ) > 4000 ? (string) wp_json_encode( array( 'trimmed' => true ) ) : $json;
+	}
+
+	/**
 	 * Record one delivery attempt or one skipped event.
 	 *
 	 * @param array $row Row data.
-	 * @return void
+	 * @return int The row id, or 0 when the table refused the row.
 	 */
 	public static function add( array $row ) {
 		global $wpdb;
 
-		$message = W360N_API::redact( mb_substr( (string) ( $row['message'] ?? '' ), 0, 4000 ) );
-		$response = W360N_API::redact( mb_substr( (string) ( $row['response'] ?? '' ), 0, 2000 ) );
-		$context  = W360N_API::redact( mb_substr( (string) ( $row['context'] ?? '' ), 0, 4000 ) );
+		$data = self::clean( $row );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom log table, there is no core API for it.
-		$wpdb->insert(
+		$inserted = $wpdb->insert(
 			self::table_name(),
-			array(
-				'created_at'  => current_time( 'mysql' ),
-				'integration' => substr( (string) ( $row['integration'] ?? '' ), 0, 40 ),
-				'event'       => substr( (string) ( $row['event'] ?? '' ), 0, 60 ),
-				'recipient'   => substr( (string) ( $row['recipient'] ?? '' ), 0, 64 ),
-				'status'      => substr( (string) ( $row['status'] ?? '' ), 0, 20 ),
-				'attempts'    => max( 1, (int) ( $row['attempts'] ?? 1 ) ),
-				'message'     => $message,
-				'response'    => $response,
-				'device'      => substr( (string) ( $row['device'] ?? '' ), 0, 64 ),
-				'campaign_id' => substr( (string) ( $row['campaign_id'] ?? '' ), 0, 64 ),
-				'http_code'   => (int) ( $row['http_code'] ?? 0 ),
-				'context'     => $context,
-			),
+			array_merge( array( 'created_at' => current_time( 'mysql' ) ), $data ),
 			array( '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%d', '%s' )
+		);
+
+		/*
+		 * A row that did not reach the table is a log entry that never existed,
+		 * and the caller has no way to know. The failure goes to the PHP error
+		 * log with the fields that are safe to write there (no message text, no
+		 * recipient, no token), so a missing row is visible to whoever runs the
+		 * site instead of passing as a row that was written.
+		 */
+		if ( false === $inserted ) {
+			error_log( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- the only place left when the log table itself refused the row.
+				sprintf(
+					'[notivane-order-alerts] log row not written: integration=%s event=%s status=%s http_code=%d error=%s',
+					substr( (string) ( $row['integration'] ?? '' ), 0, 40 ),
+					substr( (string) ( $row['event'] ?? '' ), 0, 60 ),
+					substr( (string) ( $row['status'] ?? '' ), 0, 20 ),
+					(int) ( $row['http_code'] ?? 0 ),
+					(string) $wpdb->last_error
+				)
+			);
+
+			return 0;
+		}
+
+		return (int) $wpdb->insert_id;
+	}
+
+	/**
+	 * The column values of one row, cleaned the same way for a new row and for
+	 * a row that is being finished.
+	 *
+	 * The secret is removed before the text is cut, not after: cutting first
+	 * could leave the tail of a key or a token on the row, because the pattern
+	 * that recognises it starts before the cut.
+	 *
+	 * @param array $row Row data.
+	 * @return array Column values, without the id and the time.
+	 */
+	private static function clean( array $row ) {
+		return array(
+			'integration' => substr( (string) ( $row['integration'] ?? '' ), 0, 40 ),
+			'event'       => substr( (string) ( $row['event'] ?? '' ), 0, 60 ),
+			'recipient'   => substr( (string) ( $row['recipient'] ?? '' ), 0, 64 ),
+			'status'      => substr( (string) ( $row['status'] ?? '' ), 0, 20 ),
+			'attempts'    => max( 1, (int) ( $row['attempts'] ?? 1 ) ),
+			'message'     => mb_substr( W360N_API::redact( (string) ( $row['message'] ?? '' ) ), 0, 4000 ),
+			'response'    => mb_substr( W360N_API::redact( (string) ( $row['response'] ?? '' ) ), 0, 2000 ),
+			'device'      => substr( (string) ( $row['device'] ?? '' ), 0, 64 ),
+			'campaign_id' => substr( (string) ( $row['campaign_id'] ?? '' ), 0, 64 ),
+			'http_code'   => (int) ( $row['http_code'] ?? 0 ),
+			'context'     => W360N_API::redact( self::trim_context( (string) ( $row['context'] ?? '' ) ) ),
+		);
+	}
+
+	/**
+	 * Finish a row that was written before the message went out.
+	 *
+	 * A message gets its row when the plugin decides to send it, with the status
+	 * "queued", so a send that never happens is still visible. This writes the
+	 * real outcome onto that same row instead of adding a second one, and keeps
+	 * the fields that describe the wait: the queue reference, and the moment the
+	 * outcome was written.
+	 *
+	 * A row that is no longer there (retention removed it while the message
+	 * waited) is written again as a new row, so the outcome is never lost.
+	 *
+	 * @param int   $id  Row id from add().
+	 * @param array $row Row data, the same shape add() takes.
+	 * @return int The row id that now holds the outcome.
+	 */
+	public static function finish( $id, array $row ) {
+		global $wpdb;
+
+		$id = (int) $id;
+
+		if ( $id <= 0 ) {
+			return self::add( $row );
+		}
+
+		$existing = self::get_row( $id );
+
+		if ( null === $existing ) {
+			return self::add( $row );
+		}
+
+		$data = self::clean( $row );
+
+		$context = json_decode( (string) $existing['context'], true );
+		$context = is_array( $context ) ? $context : array();
+
+		$added = json_decode( (string) $data['context'], true );
+
+		if ( is_array( $added ) ) {
+			$context = array_merge( $context, $added );
+		}
+
+		$context['finished_at'] = current_time( 'mysql' );
+
+		$data['context'] = W360N_API::redact( self::trim_context( (string) wp_json_encode( $context ) ) );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom log table, there is no core API for it.
+		$wpdb->update( self::table_name(), $data, array( 'id' => $id ) );
+
+		return $id;
+	}
+
+	/**
+	 * Close every row a queue reference left waiting.
+	 *
+	 * Used when the temporary record a queued send reads is gone: the message
+	 * cannot be sent any more, so the rows that still say "queued" for that
+	 * reference are closed with the reason instead of sitting there for ever as
+	 * if the queue were about to run them.
+	 *
+	 * @param string $reference Queue reference the rows were written with.
+	 * @param string $reason    Why nothing was sent.
+	 * @param string $status    Status to close them with.
+	 * @return int Rows closed.
+	 */
+	public static function close_queued( $reference, $reason, $status = 'failed' ) {
+		global $wpdb;
+
+		$reference = (string) $reference;
+
+		if ( '' === $reference ) {
+			return 0;
+		}
+
+		$table = self::table_name();
+		$like  = '%' . $wpdb->esc_like( '"queue_ref":"' . $reference . '"' ) . '%';
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom log table, name built from $wpdb->prefix; every value is prepared.
+		return (int) $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$table} SET status = %s, response = %s WHERE status = 'queued' AND context LIKE %s",
+				substr( (string) $status, 0, 20 ),
+				mb_substr( W360N_API::redact( (string) $reason ), 0, 2000 ),
+				$like
+			)
 		);
 	}
 
@@ -252,7 +429,9 @@ class W360N_Log {
 		$counts = array(
 			'sent'    => 0,
 			'failed'  => 0,
+			'unknown' => 0,
 			'skipped' => 0,
+			'queued'  => 0,
 		);
 
 		if ( is_array( $rows ) ) {
@@ -289,6 +468,7 @@ class W360N_Log {
 				"SELECT {$by} AS label,
 					SUM( CASE WHEN status = 'sent' THEN 1 ELSE 0 END ) AS sent,
 					SUM( CASE WHEN status = 'failed' THEN 1 ELSE 0 END ) AS failed,
+					SUM( CASE WHEN status = 'unknown' THEN 1 ELSE 0 END ) AS unknown,
 					SUM( CASE WHEN status = 'skipped' THEN 1 ELSE 0 END ) AS skipped,
 					COUNT(*) AS total
 				FROM {$table}
@@ -310,6 +490,7 @@ class W360N_Log {
 					'label'   => (string) $row['label'],
 					'sent'    => (int) $row['sent'],
 					'failed'  => (int) $row['failed'],
+					'unknown' => (int) $row['unknown'],
 					'skipped' => (int) $row['skipped'],
 					'total'   => (int) $row['total'],
 				);
@@ -337,6 +518,7 @@ class W360N_Log {
 				"SELECT DATE( created_at ) AS day,
 					SUM( CASE WHEN status = 'sent' THEN 1 ELSE 0 END ) AS sent,
 					SUM( CASE WHEN status = 'failed' THEN 1 ELSE 0 END ) AS failed,
+					SUM( CASE WHEN status = 'unknown' THEN 1 ELSE 0 END ) AS unknown,
 					SUM( CASE WHEN status = 'skipped' THEN 1 ELSE 0 END ) AS skipped
 				FROM {$table}
 				WHERE created_at >= %s AND created_at <= %s
@@ -356,6 +538,7 @@ class W360N_Log {
 					'day'     => (string) $row['day'],
 					'sent'    => (int) $row['sent'],
 					'failed'  => (int) $row['failed'],
+					'unknown' => (int) $row['unknown'],
 					'skipped' => (int) $row['skipped'],
 				);
 			}

@@ -13,6 +13,16 @@ defined( 'ABSPATH' ) || exit;
 class W360N_Admin {
 
 	/**
+	 * Characters one message may hold, which the counter under the box shows.
+	 *
+	 * The service refuses a longer text, so the same number is enforced when a
+	 * template is saved: a text over it used to be accepted by the screen and
+	 * then refused on every send, which is the failure the counter exists to
+	 * prevent.
+	 */
+	const TEMPLATE_LIMIT = 4096;
+
+	/**
 	 * Capability needed to change anything.
 	 */
 	const CAP = 'manage_options';
@@ -378,6 +388,10 @@ class W360N_Admin {
 		);
 		echo '<p class="description">' . esc_html__( 'The saved token is never shown on this page. Leave the field empty to keep the token you already saved.', 'notivane-order-alerts' ) . '</p>';
 
+		if ( ! $has_token ) {
+			echo '<p class="description" style="color:#b32d2e"><strong>' . esc_html__( 'No API token is saved, so nothing can be sent. Paste the token from your account on the service.', 'notivane-order-alerts' ) . '</strong></p>';
+		}
+
 		printf(
 			'<p class="description"><a href="%1$s" target="_blank" rel="noopener noreferrer">%2$s</a></p>',
 			esc_url( W360N_API::signup_url() ),
@@ -459,7 +473,7 @@ class W360N_Admin {
 			! empty( $settings['delete_data_on_uninstall'] ) ? ' checked' : '',
 			esc_html__( 'Delete all plugin data when the plugin is deleted', 'notivane-order-alerts' )
 		);
-		echo '<p class="description">' . esc_html__( 'Off by default: deleting or replacing the plugin keeps the settings, the token, the devices, the templates and the log, so a reinstall carries on where you left off. Tick this to have the plugin remove all of it from the database when it is deleted. Replacing the plugin with a newer zip never removes anything.', 'notivane-order-alerts' ) . '</p></td></tr>';
+		echo '<p class="description">' . esc_html__( 'Off by default: deleting the plugin keeps the settings, the API token, the webhook key, the devices, the templates and the log, so a reinstall carries on where you left off. Tick this to have the plugin remove all of it from the database when it is deleted. Replacing the plugin with a newer zip never removes anything.', 'notivane-order-alerts' ) . '</p></td></tr>';
 
 		echo '<tr><th scope="row">' . esc_html__( 'Terms of use', 'notivane-order-alerts' ) . '</th><td>';
 		printf(
@@ -516,6 +530,14 @@ class W360N_Admin {
 			' <button type="submit" class="button button-secondary" name="w360n_generate_key" value="1">%s</button>',
 			esc_html__( 'Generate a key', 'notivane-order-alerts' )
 		);
+
+			if ( '' === trim( (string) $settings['webhook_key'] ) ) {
+				echo '<p class="description" style="color:#b32d2e"><strong>' . esc_html__( 'No webhook key is saved, so the webhook addresses are closed and Salla, Zid and Ecwid cannot reach this site. Generate a key to open them, then paste the address into the store.', 'notivane-order-alerts' ) . '</strong></p>';
+			}
+
+			if ( '' !== trim( (string) $settings['webhook_key'] ) && strlen( (string) $settings['webhook_key'] ) < 16 ) {
+				echo '<p class="description" style="color:#b32d2e">' . esc_html__( 'This key is too short to protect the webhook addresses. Use Generate to make a 32 character key, then update the address you pasted in your store.', 'notivane-order-alerts' ) . '</p>';
+			}
 		echo '<p class="description">' . esc_html__( 'Generating a new key replaces the old one, so any address already pasted into Salla, Zid or Ecwid has to be updated with the new key.', 'notivane-order-alerts' ) . '</p></td></tr>';
 
 		echo '<tr><th scope="row">' . esc_html__( 'Sandbox mode', 'notivane-order-alerts' ) . ' ' . W360N_UI::help( 'w360n-guide-sandbox' ) . '</th><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- help() escapes its own output.
@@ -573,116 +595,365 @@ class W360N_Admin {
 	 * @return void
 	 */
 	private function render_templates() {
-		$settings  = W360N_Settings::get();
-		$languages = W360N_Templates::languages();
-		$events    = W360N_Templates::all_events();
+		$events = W360N_Templates::all_events();
+		$edit   = isset( $_GET['edit'] ) ? sanitize_key( wp_unslash( $_GET['edit'] ) ) : '';
+
+		if ( '' !== $edit && isset( $events[ $edit ] ) ) {
+			$this->render_template_editor( $edit );
+
+			return;
+		}
+
+		$settings = W360N_Settings::get();
 
 		W360N_UI::form_open( 'w360n_save', 'w360n_save_templates', array( 'tab' => 'templates' ) );
 
-		echo '<h2>' . esc_html__( 'Events and templates', 'notivane-order-alerts' ) . ' ' . W360N_UI::help( 'w360n-guide-events' ) . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- help() escapes its own output.
-		echo '<p class="description">' . esc_html__( 'Switch on the events you want. Each event keeps one template per language; the language in use is chosen in the Connection tab. A switched-off event is still recorded in the Log as skipped, with the reason.', 'notivane-order-alerts' ) . '</p>';
+		echo '<h2>' . esc_html__( 'Templates', 'notivane-order-alerts' ) . ' ' . W360N_UI::help( 'w360n-guide-events' ) . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- help() escapes its own output.
+		echo '<p class="description">' . esc_html__( 'One card per message. The switch turns the message on or off, and Edit opens the text in its own screen. A switched-off event is still recorded in the Log as skipped, with the reason.', 'notivane-order-alerts' ) . '</p>';
+
+		echo '<div class="w360n-tpl-grid">';
 
 		foreach ( $events as $event => $label ) {
-			$values       = isset( $settings['events'][ $event ] ) ? $settings['events'][ $event ] : array( 'enabled' => 0, 'templates' => array(), 'recipients' => '', 'device' => '' );
-			$placeholders = W360N_Templates::placeholders( $event );
-			$preview      = W360N_Templates::render( W360N_Settings::template( $event ), W360N_Templates::sample_data( $event ) );
+			$values = isset( $settings['events'][ $event ] ) ? $settings['events'][ $event ] : array( 'enabled' => 0, 'templates' => array(), 'recipients' => '', 'device' => '' );
+			$text   = W360N_Settings::template( $event );
+			$first  = '';
+			$sample = '';
 
-			echo '<details class="w360n-card">';
+			if ( '' !== trim( $text ) ) {
+				// The card shows the message as the customer reads it, with example
+				// values in place of the variables, so the sentence can be judged
+				// before the editor is opened.
+				$first  = W360N_Templates::preview( $event, $text, 'full' );
+				$sample = W360N_Templates::preview( $event, $text, 'missing' );
+			}
+
+			echo '<div class="w360n-tpl-card">';
+
+			printf( '<input type="hidden" name="events[%1$s][present]" value="1" />', esc_attr( $event ) );
+
+			echo '<div class="w360n-tpl-card-head">';
 			printf(
-				'<summary><label><input type="checkbox" name="events[%1$s][enabled]" value="1"%2$s /> %3$s</label></summary>',
+				'<label class="w360n-switch"><input type="checkbox" name="events[%1$s][enabled]" value="1"%2$s /> <span>%3$s</span></label>',
 				esc_attr( $event ),
 				! empty( $values['enabled'] ) ? ' checked' : '',
 				esc_html( $label )
 			);
-
-			echo '<table class="form-table" role="presentation">';
-
-			echo '<tr><th scope="row">' . esc_html__( 'Recipients', 'notivane-order-alerts' ) . '</th><td>';
 			printf(
-				'<input type="text" class="regular-text" name="events[%1$s][recipients]" value="%2$s" />',
-				esc_attr( $event ),
-				esc_attr( isset( $values['recipients'] ) ? $values['recipients'] : '' )
+				'<a class="button button-small" href="%s">%s</a>',
+				esc_url( W360N_UI::url( 'templates', array( 'edit' => $event ) ) ),
+				esc_html__( 'Edit', 'notivane-order-alerts' )
 			);
-			echo '<p class="description">' . esc_html__( 'Leave empty to use the default recipients.', 'notivane-order-alerts' ) . '</p></td></tr>';
+			echo '</div>';
 
-			echo '<tr><th scope="row">' . esc_html__( 'Device', 'notivane-order-alerts' ) . '</th><td>';
-			W360N_UI::device_select( 'events[' . $event . '][device]', isset( $values['device'] ) ? $values['device'] : '', 'w360n-event-device-' . $event, __( 'Use the default device', 'notivane-order-alerts' ) );
-			echo '<p class="description">' . esc_html__( 'Which device sends this event. Leave it on the default to use the Connection tab setting.', 'notivane-order-alerts' ) . '</p></td></tr>';
+			echo '<p class="w360n-tpl-when">' . esc_html( W360N_Templates::event_when( $event ) ) . '</p>';
 
-			if ( 'new_comment' === $event ) {
-				$mode = isset( $values['moderation'] ) ? $values['moderation'] : 'approved';
-				echo '<tr><th scope="row">' . esc_html__( 'When to send', 'notivane-order-alerts' ) . '</th><td>';
-				printf(
-					'<label><input type="radio" name="events[%1$s][moderation]" value="approved"%2$s /> %3$s</label><br />',
-					esc_attr( $event ),
-					'approved' === $mode ? ' checked' : '',
-					esc_html__( 'Only when the comment is approved', 'notivane-order-alerts' )
-				);
-				printf(
-					'<label><input type="radio" name="events[%1$s][moderation]" value="any"%2$s /> %3$s</label>',
-					esc_attr( $event ),
-					'any' === $mode ? ' checked' : '',
-					esc_html__( 'As soon as the comment is submitted, including comments held for moderation', 'notivane-order-alerts' )
-				);
-				echo '</td></tr>';
+			echo '<p class="w360n-tpl-first">';
+			echo '' !== $first ? nl2br( esc_html( $first ) ) : '<em>' . esc_html__( 'Empty: this message is not sent.', 'notivane-order-alerts' ) . '</em>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above, the line breaks are markup.
+			echo '</p>';
+
+			if ( '' !== $sample && $sample !== $first ) {
+				echo '<p class="w360n-tpl-sample"><span class="description">' . esc_html__( 'When the name or the total is missing:', 'notivane-order-alerts' ) . '</span><br />' . nl2br( esc_html( $sample ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above, the line breaks are markup.
 			}
 
-			foreach ( $languages as $code => $language_label ) {
-				$template = isset( $values['templates'][ $code ] ) ? $values['templates'][ $code ] : '';
-				echo '<tr><th scope="row"><label for="w360n-tpl-' . esc_attr( $event . '-' . $code ) . '">' . esc_html( $language_label ) . '</label></th><td>';
-				printf(
-					'<textarea class="large-text" rows="2" id="w360n-tpl-%1$s" name="events[%2$s][templates][%3$s]">%4$s</textarea>',
-					esc_attr( $event . '-' . $code ),
-					esc_attr( $event ),
-					esc_attr( $code ),
-					esc_textarea( $template )
-				);
-				echo '</td></tr>';
-			}
-
-			echo '<tr><th scope="row">' . esc_html__( 'Placeholders', 'notivane-order-alerts' ) . '</th><td><code>';
-			echo esc_html( implode( ' ', array_keys( $placeholders ) ) );
-			echo '</code></td></tr>';
-
-			echo '<tr><th scope="row">' . esc_html__( 'Preview', 'notivane-order-alerts' ) . '</th><td><em>';
-			echo esc_html( $preview );
-			echo '</em></td></tr>';
-
-			$senders = W360N_Integrations::instance()->integrations_for_event( $event );
-
-			if ( ! empty( $senders ) ) {
-				$states = array();
-				$any_on = false;
-
-				foreach ( $senders as $sender_id => $sender_label ) {
-					$on = W360N_Settings::integration_enabled( $sender_id ) && W360N_Settings::integration_event_enabled( $sender_id, $event );
-
-					if ( $on ) {
-						$any_on = true;
-					}
-
-					$states[] = sprintf(
-						'%1$s (%2$s)',
-						$sender_label,
-						$on ? __( 'switched on', 'notivane-order-alerts' ) : __( 'switched off', 'notivane-order-alerts' )
-					);
-				}
-
-				echo '<tr><th scope="row">' . esc_html__( 'Sent by', 'notivane-order-alerts' ) . '</th><td>';
-				echo esc_html( implode( ', ', $states ) );
-
-				if ( ! $any_on ) {
-					echo '<p class="description"><strong>' . esc_html__( 'Nothing will be sent for this event yet: every integration that sends it is switched off in its own tab. Switch the integration on there, or switch this event off.', 'notivane-order-alerts' ) . '</strong></p>';
-				}
-
-				echo '</td></tr>';
-			}
-
-			echo '</table>';
-			echo '</details>';
+			echo '</div>';
 		}
 
-		submit_button( __( 'Save templates', 'notivane-order-alerts' ) );
+		echo '</div>';
+
+		submit_button( __( 'Save switches', 'notivane-order-alerts' ) );
+		W360N_UI::form_close();
+	}
+
+	/**
+	 * The editor screen for one message.
+	 *
+	 * @param string $event Event key.
+	 * @return void
+	 */
+	private function render_template_editor( $event ) {
+		$events      = W360N_Templates::all_events();
+		$senders_all = W360N_Integrations::instance()->integrations_for_event( $event );
+		$integration = isset( $_GET['integration'] ) ? sanitize_key( wp_unslash( $_GET['integration'] ) ) : '';
+
+		if ( '' !== $integration && ! isset( $senders_all[ $integration ] ) ) {
+			$integration = '';
+		}
+
+		$label     = isset( $events[ $event ] ) ? $events[ $event ] : $event;
+		$settings  = W360N_Settings::get();
+		$values    = isset( $settings['events'][ $event ] ) ? $settings['events'][ $event ] : array();
+
+		if ( '' !== $integration ) {
+			$values = isset( $values['by_integration'][ $integration ] ) ? $values['by_integration'][ $integration ] : array( 'templates' => array() );
+		}
+		$languages = W360N_Templates::languages();
+		$defaults  = W360N_Templates::defaults( $event );
+		$samples   = W360N_Templates::sample_data( $event );
+		$groups    = array(
+			'event' => array(
+				'title' => __( 'Variables for this message', 'notivane-order-alerts' ),
+				'note'  => __( 'Each one is replaced with its real value before the message is sent.', 'notivane-order-alerts' ),
+				'items' => W360N_Templates::placeholders( $event ),
+			),
+		);
+
+		if ( 'campaign' === $event ) {
+			$campaign_groups = W360N_Templates::campaign_placeholders();
+			$groups          = array(
+				'platform' => array(
+					'title' => __( 'Platform variables (the platform reads them for each recipient)', 'notivane-order-alerts' ),
+					'note'  => __( 'Leave them as they are.', 'notivane-order-alerts' ),
+					'items' => $campaign_groups['platform'],
+				),
+				'plugin'   => array(
+					'title' => __( 'Plugin variables (filled before sending)', 'notivane-order-alerts' ),
+					'note'  => __( 'The plugin fills them here.', 'notivane-order-alerts' ),
+					'items' => $campaign_groups['plugin'],
+				),
+			);
+		}
+
+		printf(
+			'<p><a href="%1$s">&larr; %2$s</a></p>',
+			esc_url( W360N_UI::url( 'templates' ) ),
+			esc_html__( 'All templates', 'notivane-order-alerts' )
+		);
+
+		echo '<h2>' . esc_html( $label ) . '</h2>';
+		echo '<p class="description">' . esc_html( W360N_Templates::event_when( $event ) ) . '</p>';
+
+		W360N_UI::form_open( 'w360n_save', 'w360n_save_templates', array( 'tab' => 'templates' ) );
+
+		if ( '' !== $integration ) {
+			printf( '<input type="hidden" name="events[%1$s][by_integration][%2$s][present]" value="1" />', esc_attr( $event ), esc_attr( $integration ) );
+		} else {
+			printf( '<input type="hidden" name="events[%1$s][present]" value="1" />', esc_attr( $event ) );
+		}
+
+		printf(
+			'<div class="w360n-editor" data-w360n-editor data-w360n-limit="%s" data-w360n-unknown="%s" data-w360n-blocked="%s">',
+			esc_attr( (string) self::TEMPLATE_LIMIT ),
+			esc_attr__( 'Unknown variable, it will not be replaced:', 'notivane-order-alerts' ),
+			esc_attr__( 'Remove the variables marked in red before saving: the plugin cannot fill them.', 'notivane-order-alerts' )
+		);
+		echo '<div class="w360n-editor-main">';
+
+		echo '<div class="w360n-lang-tabs" role="tablist">';
+		$first_lang = true;
+
+		foreach ( $languages as $code => $language_label ) {
+			printf(
+				'<button type="button" class="button%1$s" role="tab" data-w360n-lang-tab="%2$s">%3$s</button> ',
+				$first_lang ? ' button-primary' : '',
+				esc_attr( $code ),
+				esc_html( $language_label )
+			);
+			$first_lang = false;
+		}
+
+		echo '</div>';
+
+		echo '<div class="w360n-format-bar" role="toolbar">';
+		$formats = array(
+			'*'   => __( 'Bold', 'notivane-order-alerts' ),
+			'_'   => __( 'Italic', 'notivane-order-alerts' ),
+			'~'   => __( 'Strike', 'notivane-order-alerts' ),
+			'```' => __( 'Monospace', 'notivane-order-alerts' ),
+		);
+
+		foreach ( $formats as $marker => $format_label ) {
+			printf(
+				'<button type="button" class="button button-small" data-w360n-format="%1$s" title="%2$s"><code>%1$s</code> %2$s</button> ',
+				esc_attr( $marker ),
+				esc_html( $format_label )
+			);
+		}
+
+		echo '</div>';
+
+		$first_lang = true;
+
+		foreach ( $languages as $code => $language_label ) {
+			$text = isset( $values['templates'][ $code ] ) ? (string) $values['templates'][ $code ] : '';
+
+			if ( '' === $text && isset( $defaults[ $code ] ) && empty( $values['templates_cleared'][ $code ] ) ) {
+				$text = $defaults[ $code ];
+			}
+
+			printf(
+				'<div class="w360n-lang-panel" data-w360n-lang-panel="%1$s"%2$s>',
+				esc_attr( $code ),
+				$first_lang ? '' : ' hidden'
+			);
+
+			echo '<div class="w360n-bubble">';
+			printf(
+				'<div class="w360n-highlight" aria-hidden="true" data-w360n-highlight="%1$s"></div>',
+				esc_attr( $code )
+			);
+			$field_name = '' !== $integration
+				? sprintf( 'events[%1$s][by_integration][%2$s][templates][%3$s]', $event, $integration, $code )
+				: sprintf( 'events[%1$s][templates][%2$s]', $event, $code );
+
+			printf(
+				'<textarea class="w360n-bubble-input" rows="6" dir="auto" data-w360n-field="%1$s" data-w360n-default="%3$s" name="%5$s">%4$s</textarea>',
+				esc_attr( $code ),
+				esc_attr( $event ),
+				esc_attr( isset( $defaults[ $code ] ) ? $defaults[ $code ] : '' ),
+				esc_textarea( $text ),
+				esc_attr( $field_name )
+			);
+			echo '</div>';
+
+			printf(
+				'<p class="w360n-counter"><span data-w360n-count="%1$s">0</span> / %2$s <span class="w360n-warn" data-w360n-warn="%1$s" hidden></span></p>',
+				esc_attr( $code ),
+				esc_html( number_format_i18n( self::TEMPLATE_LIMIT ) )
+			);
+
+			echo '<h3>' . esc_html__( 'Preview', 'notivane-order-alerts' ) . '</h3>';
+			echo '<p class="description">' . esc_html__( 'The message as the customer reads it, with example values for the name, the order number, the total and the status.', 'notivane-order-alerts' ) . '</p>';
+			printf(
+				'<div class="w360n-bubble w360n-bubble-preview" data-w360n-preview="%1$s">%2$s</div>',
+				esc_attr( $code ),
+				nl2br( esc_html( W360N_Templates::preview( $event, $text, 'full', $code ) ) )
+			);
+
+			echo '<h3>' . esc_html__( 'Preview when a value is missing', 'notivane-order-alerts' ) . '</h3>';
+			echo '<p class="description">' . esc_html__( 'What the customer reads when the store does not send the name, the total or the tracking link: every sentence stays complete and no label is left on its own.', 'notivane-order-alerts' ) . '</p>';
+			printf(
+				'<div class="w360n-bubble w360n-bubble-preview" data-w360n-preview-missing="%1$s">%2$s</div>',
+				esc_attr( $code ),
+				nl2br( esc_html( W360N_Templates::preview( $event, $text, 'missing', $code ) ) )
+			);
+
+			printf(
+				'<p><button type="button" class="button button-small" data-w360n-restore="%1$s">%2$s</button></p>',
+				esc_attr( $code ),
+				esc_html__( 'Restore the default text', 'notivane-order-alerts' )
+			);
+
+			echo '</div>';
+			$first_lang = false;
+		}
+
+		echo '</div>';
+
+		echo '<div class="w360n-editor-side">';
+		echo '<div class="w360n-picker" data-w360n-picker>';
+		printf(
+			'<button type="button" class="button" data-w360n-picker-toggle aria-expanded="false">%s</button>',
+			esc_html__( 'Add a variable', 'notivane-order-alerts' )
+		);
+		echo '<div class="w360n-picker-panel" hidden>';
+		printf(
+			'<input type="search" class="regular-text" data-w360n-picker-search placeholder="%s" />',
+			esc_attr__( 'Search variables', 'notivane-order-alerts' )
+		);
+
+		foreach ( $groups as $group_key => $group ) {
+			printf( '<p class="w360n-vars-title"><strong>%s</strong><br /><span class="description">%s</span></p>', esc_html( $group['title'] ), esc_html( $group['note'] ) );
+			echo '<ul class="w360n-picker-list" role="listbox">';
+
+			foreach ( $group['items'] as $token => $description ) {
+				$shown = '{{' . trim( (string) $token, '{}' ) . '}}';
+
+				printf(
+					'<li role="option" tabindex="-1" data-w360n-pick="%1$s" data-w360n-label="%2$s"><code>%1$s</code> %2$s</li>',
+					esc_attr( $shown ),
+					esc_html( $description )
+				);
+			}
+
+			echo '</ul>';
+		}
+
+		echo '</div>'; // The variable list.
+		echo '</div>'; // The picker.
+		echo '</div>'; // The side column.
+
+		$senders = W360N_Integrations::instance()->integrations_for_event( $event );
+
+		if ( ! empty( $senders ) ) {
+			$states = array();
+
+			foreach ( $senders as $sender_id => $sender_label ) {
+				$on       = W360N_Settings::integration_enabled( $sender_id ) && W360N_Settings::integration_event_enabled( $sender_id, $event );
+				$states[] = sprintf( '%1$s (%2$s)', $sender_label, $on ? __( 'switched on', 'notivane-order-alerts' ) : __( 'switched off', 'notivane-order-alerts' ) );
+			}
+
+			echo '<p class="w360n-tpl-when">' . esc_html__( 'Sent by', 'notivane-order-alerts' ) . ': ' . esc_html( implode( ', ', $states ) ) . '</p>';
+
+			echo '<p class="w360n-tpl-when"><strong>' . esc_html__( 'Text used for', 'notivane-order-alerts' ) . ':</strong> ';
+			printf(
+				'<a href="%1$s"%2$s>%3$s</a>',
+				esc_url( W360N_UI::url( 'templates', array( 'edit' => $event ) ) ),
+				'' === $integration ? ' class="button button-small"' : '',
+				esc_html__( 'All integrations', 'notivane-order-alerts' )
+			);
+
+			foreach ( $senders_all as $sender_id => $sender_label ) {
+				echo ' ';
+				printf(
+					'<a href="%1$s"%3$s>%2$s</a>',
+					esc_url( W360N_UI::url( 'templates', array( 'edit' => $event, 'integration' => $sender_id ) ) ),
+					esc_html( $sender_label ),
+					$integration === $sender_id ? ' class="button button-small"' : ''
+				);
+			}
+
+			echo '</p>';
+		}
+
+		// The delivery settings sit under the editor, at full width, so the
+		// fields never run past the edge of the screen.
+		echo '</div>'; // The editor grid.
+
+		if ( '' !== $integration ) {
+			echo '<p class="description">' . esc_html__( 'Recipients, device and the on/off switch are shared by every integration, so they are edited on the shared text screen.', 'notivane-order-alerts' ) . '</p>';
+		} else {
+		echo '<table class="form-table" role="presentation">';
+
+		echo '<tr><th scope="row">' . esc_html__( 'Recipients', 'notivane-order-alerts' ) . '</th><td>';
+		printf(
+			'<input type="text" class="regular-text" name="events[%1$s][recipients]" value="%2$s" />',
+			esc_attr( $event ),
+			esc_attr( isset( $values['recipients'] ) ? $values['recipients'] : '' )
+		);
+		echo '<p class="description">' . esc_html__( 'Leave empty to use the default recipients.', 'notivane-order-alerts' ) . '</p></td></tr>';
+
+		echo '<tr><th scope="row">' . esc_html__( 'Device', 'notivane-order-alerts' ) . '</th><td>';
+		W360N_UI::device_select( 'events[' . $event . '][device]', isset( $values['device'] ) ? $values['device'] : '', 'w360n-event-device-' . $event, __( 'Use the default device', 'notivane-order-alerts' ) );
+		echo '</td></tr>';
+
+		if ( 'new_comment' === $event ) {
+			$mode = isset( $values['moderation'] ) ? $values['moderation'] : 'approved';
+			echo '<tr><th scope="row">' . esc_html__( 'When to send', 'notivane-order-alerts' ) . '</th><td>';
+			printf(
+				'<label><input type="radio" name="events[%1$s][moderation]" value="approved"%2$s /> %3$s</label><br />',
+				esc_attr( $event ),
+				'approved' === $mode ? ' checked' : '',
+				esc_html__( 'Only when the comment is approved', 'notivane-order-alerts' )
+			);
+			printf(
+				'<label><input type="radio" name="events[%1$s][moderation]" value="any"%2$s /> %3$s</label>',
+				esc_attr( $event ),
+				'any' === $mode ? ' checked' : '',
+				esc_html__( 'As soon as the comment is submitted, including comments held for moderation', 'notivane-order-alerts' )
+			);
+			echo '</td></tr>';
+		}
+
+		echo '</table>';
+		}
+
+		printf(
+			'<script type="application/json" id="w360n-samples-%1$s">%2$s</script>',
+			esc_attr( $event ),
+			wp_json_encode( $samples )
+		);
+
+		submit_button( __( 'Save template', 'notivane-order-alerts' ) );
 		W360N_UI::form_close();
 	}
 
@@ -761,7 +1032,7 @@ class W360N_Admin {
 			echo '</select>';
 
 			if ( '' === $current ) {
-				echo '<p class="description">' . esc_html__( 'WooCommerce has no shipped status of its own. Order shipped fires only when an order reaches the status you pick here. With no shipped status on the store the event stays quiet and sends nothing, which is why the list shows the status this store already treats as shipped first.', 'notivane-order-alerts' ) . '</p>';
+				echo '<p class="description">' . esc_html__( 'WooCommerce has no shipped status of its own. Order shipped fires only when an order reaches the status you pick here. With no shipped status on the store the event stays quiet and sends nothing. The list shows the statuses WooCommerce reports, in the order WooCommerce reports them.', 'notivane-order-alerts' ) . '</p>';
 			} else {
 				echo '<p class="description">' . esc_html__( 'Order shipped fires when an order moves to this status. The status is stored by its key, so renaming its label changes nothing.', 'notivane-order-alerts' ) . '</p>';
 			}
@@ -801,9 +1072,14 @@ class W360N_Admin {
 				echo '<p>' . esc_html__( 'This store runs in its own platform, so it sends its order events to this site. There is no webhook key yet, so these endpoints answer 401 and nothing is accepted. Generate a key on the Connection tab, then come back here for the address:', 'notivane-order-alerts' ) . '</p>';
 				echo '<pre>' . esc_html( $endpoint ) . '</pre>';
 			} else {
-				echo '<p>' . esc_html__( 'This store runs in its own platform, so it sends its order events to this site. Point the webhook at the address below. It already carries the shared key; when the platform can send a header instead, use the address without ?key= and send the key in the X-W360n-Key header:', 'notivane-order-alerts' ) . '</p>';
-				echo '<pre>' . esc_html( $endpoint . '?key=' . $webhook_key ) . '</pre>';
+				echo '<p>' . esc_html__( 'This store runs in its own platform, so it sends its order events to this site. Point the webhook at the address below and send the shared key in the X-W360n-Key header. The address is shown without the key, so the key is not copied into a browser history, a chat or a log together with it:', 'notivane-order-alerts' ) . '</p>';
+				echo '<pre>' . esc_html( $endpoint ) . '</pre>';
 				echo '<p class="description">' . esc_html__( 'Shared key: ', 'notivane-order-alerts' ) . '<code>' . esc_html( $webhook_key ) . '</code> ' . esc_html__( 'Keep it secret. A request that arrives without it is rejected with 401 before the plugin reads or writes anything.', 'notivane-order-alerts' ) . '</p>';
+
+				if ( strlen( $webhook_key ) < 16 ) {
+					echo '<p class="description" style="color:#b32d2e">' . esc_html__( 'This key works, but it is short: a key of 16 characters or more is much harder to guess. Generate a new key when you can, then update the address you pasted in your store.', 'notivane-order-alerts' ) . '</p>';
+				}
+				echo '<p class="description">' . esc_html__( 'Only when the platform cannot send a header, add ?key= and the shared key to the end of the address. The key is then part of the address and may appear in the logs of the platform and of this site, so prefer the header.', 'notivane-order-alerts' ) . '</p>';
 			}
 			echo '<p class="description">' . esc_html__( 'The body is JSON with: event (order_created, order_shipped, order_delivered, order_cancelled, order_refunded), order_number, customer_name, customer_phone, total, status and tracking_url.', 'notivane-order-alerts' ) . '</p>';
 			printf(
@@ -824,6 +1100,56 @@ class W360N_Admin {
 	}
 
 	/**
+	 * Refuse one template that is longer than a message may be.
+	 *
+	 * The stored text is left as it was, the reason is written to the Log, and
+	 * the sentence is handed back so the screen can say what was not saved.
+	 *
+	 * @param string $event   Event key the template belongs to.
+	 * @param string $label   Event label, for the sentence and the log row.
+	 * @param string $code    Language code.
+	 * @param string $text    The text that was posted.
+	 * @param string $own_id  Integration id when the template belongs to one.
+	 * @return string The reason, ready to show.
+	 */
+	private static function refuse_long_template( $event, $label, $code, $text, $own_id = '' ) {
+		$languages = W360N_Templates::languages();
+		$language  = isset( $languages[ $code ] ) ? (string) $languages[ $code ] : (string) $code;
+
+		$reason = sprintf(
+			/* translators: 1: template name, 2: language, 3: number of characters written, 4: the limit. */
+			__( 'Not saved: the %1$s text in %2$s is %3$s characters long and one message may be at most %4$s. The stored text was kept as it was.', 'notivane-order-alerts' ),
+			(string) $label,
+			$language,
+			number_format_i18n( mb_strlen( (string) $text ) ),
+			number_format_i18n( self::TEMPLATE_LIMIT )
+		);
+
+		W360N_Log::add(
+			array(
+				'integration' => 'settings',
+				'event'       => (string) $event,
+				'recipient'   => '',
+				'status'      => 'skipped',
+				'attempts'    => 1,
+				'message'     => '',
+				'response'    => $reason,
+				'device'      => '',
+				'http_code'   => 0,
+				'context'     => wp_json_encode(
+					array(
+						'template'    => (string) $label,
+						'language'    => $language,
+						'integration' => (string) $own_id,
+					)
+				),
+			)
+		);
+
+		return $reason;
+	}
+
+	/**
 	 * The log tab.
 	 *
 	 * @return void
@@ -831,7 +1157,7 @@ class W360N_Admin {
 	private function render_log() {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- reading a filter, nothing is changed.
 		$status = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : '';
-		$status = in_array( $status, array( 'sent', 'failed', 'skipped' ), true ) ? $status : '';
+		$status = in_array( $status, array( 'sent', 'failed', 'unknown', 'skipped', 'queued' ), true ) ? $status : '';
 
 		$rows   = W360N_Log::recent( 100, $status );
 		$counts = W360N_Log::counts();
@@ -857,7 +1183,7 @@ class W360N_Admin {
 			esc_html__( 'All', 'notivane-order-alerts' )
 		);
 
-		foreach ( array( 'sent', 'failed', 'skipped' ) as $key ) {
+		foreach ( array( 'sent', 'failed', 'unknown', 'skipped', 'queued' ) as $key ) {
 			printf(
 				'<a class="button%1$s" href="%2$s">%3$s (%4$d)</a> ',
 				$status === $key ? ' button-primary' : '',
@@ -892,7 +1218,7 @@ class W360N_Admin {
 				echo '<td>' . esc_html( wp_trim_words( (string) $row['message'], 20 ) ) . '</td>';
 				echo '<td>';
 
-				if ( 'skipped' === (string) $row['status'] ) {
+				if ( in_array( (string) $row['status'], array( 'skipped', 'queued' ), true ) ) {
 					echo esc_html( (string) $row['response'] );
 				} elseif ( is_array( $context ) ) {
 					echo '<details class="w360n-row-detail"><summary>' . esc_html__( 'Show response', 'notivane-order-alerts' ) . '</summary>';
@@ -961,6 +1287,7 @@ class W360N_Admin {
 		}
 
 		$settings = W360N_Settings::get();
+		$refused  = array();
 
 		if ( 'general' === $tab ) {
 			// The field is always empty on screen, so an empty value keeps the token
@@ -1014,6 +1341,53 @@ class W360N_Admin {
 			foreach ( $events as $event => $label ) {
 				$row = isset( $input[ $event ] ) && is_array( $input[ $event ] ) ? $input[ $event ] : array();
 
+				/*
+				 * The cards screen posts every event, the editor posts one. The
+				 * marker says which events this form is responsible for, so saving
+				 * one template never blanks the switches or recipients of the rest.
+				 */
+				$has_own = ! empty( $row['by_integration'] ) && is_array( $row['by_integration'] );
+
+				if ( $has_own ) {
+					/*
+					 * The keys come from the form, and a form can be posted by hand.
+					 * Only the integrations this plugin registers may be written, so a
+					 * crafted request cannot add rows for names that do not exist.
+					 */
+					$known_own = array_keys( W360N_Integrations::instance()->adapters() );
+
+					foreach ( $row['by_integration'] as $own_id => $own_row ) {
+						if ( ! in_array( sanitize_key( (string) $own_id ), $known_own, true ) ) {
+							continue;
+						}
+
+						if ( empty( $own_row['present'] ) || ! is_array( $own_row ) ) {
+							continue;
+						}
+
+						foreach ( array_keys( W360N_Templates::languages() ) as $code ) {
+							if ( ! isset( $own_row['templates'][ $code ] ) ) {
+								continue;
+							}
+
+							$own_text = sanitize_textarea_field( (string) $own_row['templates'][ $code ] );
+							$own_key  = sanitize_key( (string) $own_id );
+
+							if ( mb_strlen( $own_text ) > self::TEMPLATE_LIMIT ) {
+								$refused[] = self::refuse_long_template( $event, $label, $code, $own_text, $own_key );
+								continue;
+							}
+
+							$settings['events'][ $event ]['by_integration'][ $own_key ]['templates'][ $code ]         = $own_text;
+							$settings['events'][ $event ]['by_integration'][ $own_key ]['templates_cleared'][ $code ] = '' === trim( $own_text ) ? 1 : 0;
+						}
+					}
+				}
+
+				if ( empty( $row['present'] ) ) {
+					continue;
+				}
+
 				$settings['events'][ $event ]['enabled']    = empty( $row['enabled'] ) ? 0 : 1;
 				$settings['events'][ $event ]['recipients'] = isset( $row['recipients'] ) ? sanitize_text_field( (string) $row['recipients'] ) : '';
 				$settings['events'][ $event ]['device']     = isset( $row['device'] ) ? sanitize_text_field( (string) $row['device'] ) : '';
@@ -1026,7 +1400,24 @@ class W360N_Admin {
 				foreach ( array_keys( W360N_Templates::languages() ) as $code ) {
 					if ( isset( $row['templates'][ $code ] ) ) {
 						$text = sanitize_textarea_field( (string) $row['templates'][ $code ] );
-						$settings['events'][ $event ]['templates'][ $code ] = '' !== trim( $text ) ? $text : W360N_Templates::defaults( $event )[ $code ];
+
+						/*
+						 * A text over the limit the counter shows is refused here,
+						 * with the reason in the Log, instead of being stored and then
+						 * refused by the service on every send.
+						 */
+						if ( mb_strlen( $text ) > self::TEMPLATE_LIMIT ) {
+							$refused[] = self::refuse_long_template( $event, $label, $code, $text );
+							continue;
+						}
+
+						/*
+						 * A template the user saved empty is kept empty and marked as
+						 * saved, so the event stops sending and the Log says why. Only
+						 * an event that was never saved falls back to the shipped text.
+						 */
+						$settings['events'][ $event ]['templates'][ $code ]         = $text;
+						$settings['events'][ $event ]['templates_cleared'][ $code ] = '' === trim( $text ) ? 1 : 0;
 					}
 				}
 			}
@@ -1066,9 +1457,26 @@ class W360N_Admin {
 			}
 		}
 
-		W360N_Settings::save( $settings );
+		/*
+		 * The notice is one transient per user, so a "Saved." written after a
+		 * refused key would replace the reason and the screen would report that a
+		 * key the plugin had just refused was saved.
+		 */
+		if ( W360N_Settings::save( $settings ) ) {
+			if ( empty( $refused ) ) {
+				W360N_UI::flash( 'success', __( 'Saved.', 'notivane-order-alerts' ) );
+			} else {
+				$shown = implode( ' ', array_slice( $refused, 0, 3 ) );
 
-		W360N_UI::flash( 'success', __( 'Saved.', 'notivane-order-alerts' ) );
+				if ( count( $refused ) > 3 ) {
+					/* translators: %d: number of templates not listed. */
+					$shown .= ' ' . sprintf( __( 'And %d more template(s) were not saved for the same reason.', 'notivane-order-alerts' ), count( $refused ) - 3 );
+				}
+
+				W360N_UI::flash( 'error', __( 'Everything else was saved. ', 'notivane-order-alerts' ) . $shown );
+			}
+		}
+
 		wp_safe_redirect( W360N_UI::url( $tab ) );
 		exit;
 	}
@@ -1213,7 +1621,7 @@ class W360N_Admin {
 				'integration' => 'test',
 				'event'       => 'test',
 				'recipient'   => $jid,
-				'status'      => $result['ok'] ? 'sent' : 'failed',
+				'status'      => W360N_API::outcome( $detail ),
 				'attempts'    => $result['attempts'],
 				'message'     => $message,
 				'response'    => $result['ok'] ? (string) $detail['message'] : W360N_API::failure_reason( $detail ),

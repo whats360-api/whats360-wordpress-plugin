@@ -26,11 +26,6 @@ class W360N_API {
 	const BASE_URL = 'https://ntv-api.notivane.workers.dev';
 
 	/**
-	 * Account page where an account holder signs in and copies the API token.
-	 */
-	const SIGNUP_URL = 'https://whats360.live/user/register';
-
-	/**
 	 * Account API token.
 	 *
 	 * @var string
@@ -103,12 +98,47 @@ class W360N_API {
 	}
 
 	/**
+	 * The message id the service returned for an accepted send, or an empty string.
+	 *
+	 * @param array $result A request() result.
+	 * @return string
+	 */
+	public static function message_id( array $result ) {
+		$body  = isset( $result['body'] ) && is_array( $result['body'] ) ? $result['body'] : array();
+		$paths = array(
+			array( 'response', 'wamid' ),
+			array( 'response', 'key', 'id' ),
+			array( 'response', 'message_id' ),
+			array( 'response', 'messageId' ),
+			array( 'response', 'id' ),
+			array( 'wamid' ),
+			array( 'message_id' ),
+			array( 'messageId' ),
+			array( 'id' ),
+		);
+		foreach ( $paths as $path ) {
+			$value = $body;
+			foreach ( $path as $step ) {
+				if ( ! is_array( $value ) || ! isset( $value[ $step ] ) ) {
+					$value = null;
+					break;
+				}
+				$value = $value[ $step ];
+			}
+			if ( is_scalar( $value ) && '' !== trim( (string) $value ) ) {
+				return substr( self::redact( (string) $value ), 0, 128 );
+			}
+		}
+		return '';
+	}
+
+	/**
 	 * A link that goes through the service's own redirect.
 	 *
 	 * The service has no API endpoint for these pages, so the plugin links out
 	 * to the redirect the service publishes for them.
 	 *
-	 * @param string $slug Page slug: webhooks, hookurl, plan or developers.
+	 * @param string $slug Page slug: signup, webhooks, hookurl, plan or developers.
 	 * @return string
 	 */
 	public static function go_url( $slug ) {
@@ -127,7 +157,7 @@ class W360N_API {
 		 *
 		 * @param string $url Page URL.
 		 */
-		return (string) apply_filters( 'w360n_signup_url', self::SIGNUP_URL );
+		return (string) apply_filters( 'w360n_signup_url', self::go_url( 'signup' ) );
 	}
 
 	/**
@@ -198,7 +228,17 @@ class W360N_API {
 
 		// A number written with + or 00 is already international and is left alone.
 		if ( ! $plus && 0 !== strpos( $digits, '00' ) ) {
-			$code = self::dial_code( $country );
+			$supplied = trim( (string) $country );
+			$code     = self::dial_code( $supplied );
+
+			/*
+			 * A country was named and it is not a valid two letter code: the
+			 * number cannot be completed safely, and guessing the shop's country
+			 * would send the message to the wrong one. Refuse instead.
+			 */
+			if ( '' === $code && '' !== $supplied ) {
+				return '';
+			}
 
 			if ( '' === $code ) {
 				$settings = W360N_Settings::get();
@@ -236,11 +276,18 @@ class W360N_API {
 	 * @return string Digits only, or an empty string when the country is unknown.
 	 */
 	public static function dial_code( $country ) {
-		$country = strtoupper( (string) preg_replace( '/[^A-Za-z]/', '', (string) $country ) );
+		$country = trim( (string) $country );
 
-		if ( 2 !== strlen( $country ) ) {
+		/*
+		 * The value is judged as it arrived: cleaning it first would turn a
+		 * broken code such as E1G into EG and send the message to the wrong
+		 * country. Anything that is not exactly two letters is refused.
+		 */
+		if ( ! preg_match( '/^[A-Za-z]{2}$/', $country ) ) {
 			return '';
 		}
+
+		$country = strtoupper( $country );
 
 		$map = array(
 			'AE' => '971',
@@ -321,21 +368,89 @@ class W360N_API {
 			$tokens[] = (string) $settings['token'];
 		}
 
-		// The webhook key travels in the webhook URL, so it is a secret too.
-		if ( isset( $settings['webhook_key'] ) && strlen( (string) $settings['webhook_key'] ) >= 8 ) {
-			$tokens[] = (string) $settings['webhook_key'];
+		/*
+		 * The webhook key travels in the webhook URL, so it is a secret too. A key
+		 * of 16 characters or more, and a key of fewer than 8 where four characters
+		 * would give it away, is replaced whole; a key of 8 to 15 characters keeps
+		 * a hint: its first four characters and an ellipsis.
+		 *
+		 * The hint is written before the key=… rule below, and that rule leaves a
+		 * mask alone, so the hint survives instead of being wiped a second time and
+		 * the merchant can still tell which key a row was about.
+		 */
+		if ( isset( $settings['webhook_key'] ) && '' !== trim( (string) $settings['webhook_key'] ) ) {
+			$short_key = (string) $settings['webhook_key'];
+			$length    = strlen( $short_key );
+
+			if ( $length >= 8 && $length < 16 ) {
+				$text = self::swap_secret( $text, $short_key, mb_substr( $short_key, 0, 4 ) . '…' );
+			} else {
+				$tokens[] = $short_key;
+			}
 		}
 
 		foreach ( $tokens as $value ) {
-			$text = str_replace( array( rawurlencode( $value ), urlencode( $value ), $value ), '[redacted]', $text );
+			$text = self::swap_secret( $text, (string) $value, '[redacted]' );
 		}
 
-		// Catch any token parameter that survived, including one from another account.
-		$text = preg_replace( '/([?&]token=)[^&\s"\']+/i', '$1[redacted]', $text );
-		$text = preg_replace( '/([?&]key=)[^&\s"\']+/i', '$1[redacted]', $text );
+		/*
+		 * Catch any token or key parameter that survived, including one from another
+		 * account, whether it follows a ? or an & or stands on its own. A value that
+		 * is already a mask is left as it is.
+		 */
+		$text = preg_replace( '/(^|[?&\s])(token=)(?!\[redacted\])(?![^&\s"\x27]{4}…)[^&\s"\x27]+/i', '$1$2[redacted]', $text );
+		$text = preg_replace_callback(
+			'/(^|[?&\s])(key=)([^&\s"\x27]+)/i',
+			static function ( $found ) {
+				// A value that already carries the four-character hint is left as it is.
+				return $found[1] . $found[2] . ( false !== strpos( $found[3], '…' ) ? $found[3] : '[redacted]' );
+			},
+			(string) $text
+		);
 		$text = preg_replace( '/(Bearer\s+)[A-Za-z0-9._\-]+/i', '$1[redacted]', $text );
 
 		return (string) $text;
+	}
+
+	/**
+	 * Replace a secret with its mask, in plain text and in both URL encodings.
+	 *
+	 * A secret shorter than eight characters is replaced only where it stands as a
+	 * word of its own. A three-character key is not much of a secret, and cutting it
+	 * out of the middle of a longer word rewrote unrelated text: "abcdefg" became
+	 * "[redacted]defg". A longer secret is replaced wherever it appears, because
+	 * meeting one by chance inside another word is not worth leaving it in the log.
+	 *
+	 * @param string $text   Text to clean.
+	 * @param string $secret Secret to remove.
+	 * @param string $mask   What takes its place.
+	 * @return string
+	 */
+	private static function swap_secret( $text, $secret, $mask ) {
+		$text   = (string) $text;
+		$secret = (string) $secret;
+
+		if ( '' === $secret || '' === $text ) {
+			return $text;
+		}
+
+		$forms = array( rawurlencode( $secret ), urlencode( $secret ), $secret );
+		$forms = array_values( array_unique( array_filter( $forms, 'strlen' ) ) );
+
+		foreach ( $forms as $form ) {
+			if ( strlen( $secret ) >= 8 ) {
+				$text = str_replace( $form, $mask, $text );
+				continue;
+			}
+
+			$text = (string) preg_replace(
+				'/(?<![A-Za-z0-9])' . preg_quote( $form, '/' ) . '(?![A-Za-z0-9])/',
+				str_replace( array( '\\', '$' ), array( '\\\\', '\\$' ), $mask ),
+				$text
+			);
+		}
+
+		return $text;
 	}
 
 	/**
@@ -392,12 +507,59 @@ class W360N_API {
 	}
 
 	/**
-	 * What an error code means and what to do about it.
+	 * Whether a transport error proves that nothing reached the service.
 	 *
-	 * @param int    $code  HTTP status code.
-	 * @param string $error Error string the API returned.
-	 * @return array{code:int,meaning:string,action:string}
+	 * A timeout does not prove that: the request can arrive, be sent to the
+	 * recipient, and only then fail to answer in time. Sending it again would
+	 * deliver the same message twice, so only errors raised before the request
+	 * left the site are treated as safe to retry.
+	 *
+	 * @param string $message Transport error message.
+	 * @return bool
 	 */
+	public static function transport_retryable( $message ) {
+		$message = (string) $message;
+
+		if ( '' === $message ) {
+			return false;
+		}
+
+		if ( preg_match( '/timed out|timeout|cURL error 28/i', $message ) ) {
+			return false;
+		}
+
+		// The request never left the site: no DNS answer, no connection, no TLS.
+		return (bool) preg_match( '/could not resolve|failed to connect|connection refused|cURL error (6|7|35)\b|SSL/i', $message );
+	}
+
+	/**
+	 * The readable meaning of an error code the service returns.
+	 *
+	 * The service answers with a short machine code such as upstream_timeout.
+	 * A shop owner reading the log should not be shown that code on its own, so
+	 * the codes we know are written out here. A code we do not know is shown as
+	 * it arrived, because guessing a meaning would be worse than the raw text.
+	 *
+	 * @param string $code Raw error string from the service.
+	 * @return string Readable text, or '' when the code is not one we know.
+	 */
+	public static function error_text( $code ) {
+		$code = strtolower( trim( (string) $code ) );
+
+		$known = array(
+			'no_token'           => __( 'no API token is saved, so nothing was sent', 'notivane-order-alerts' ),
+			'upstream_timeout'   => __( 'the service did not get an answer from WhatsApp in time', 'notivane-order-alerts' ),
+			'unauthorized'       => __( 'the API token is wrong or has expired', 'notivane-order-alerts' ),
+			'invalid_token'      => __( 'the API token is wrong or has expired', 'notivane-order-alerts' ),
+			'invalid_parameter'  => __( 'the service rejected one of the message parameters', 'notivane-order-alerts' ),
+			'instance_not_found' => __( 'the device was not found on this account', 'notivane-order-alerts' ),
+			'no_chat'            => __( 'this number has not opened a chat with the device yet', 'notivane-order-alerts' ),
+			'rate_limited'       => __( 'the service is rate limiting this account', 'notivane-order-alerts' ),
+		);
+
+		return isset( $known[ $code ] ) ? (string) $known[ $code ] : '';
+	}
+
 	public static function explain( $code, $error = '' ) {
 		$code    = (int) $code;
 		$meaning = '';
@@ -420,13 +582,21 @@ class W360N_API {
 				$meaning = __( 'The device id was not found on this account.', 'notivane-order-alerts' );
 				$action  = __( 'Open the Devices tab, refresh the list, and pick the device again. A device that was deleted on the service side has to be chosen again here.', 'notivane-order-alerts' );
 				break;
+			case 429:
+				$meaning = __( 'The service is rate limiting this account: too many requests in a short time. The request was not accepted, so the message was not sent.', 'notivane-order-alerts' );
+				$action  = __( 'The plugin tries again later and waits as long as the service asks. If it still fails after the last try, the log says so and the event can be sent again.', 'notivane-order-alerts' );
+				break;
+
 			case 463:
 				$meaning = __( 'The recipient number has not opened a chat with this device yet, so the service cannot start the conversation.', 'notivane-order-alerts' );
 				$action  = __( 'Send one message from the device phone to that number first, then send again. This is a restriction of the chat platform, not of this plugin.', 'notivane-order-alerts' );
 				break;
 			case 500:
-				$meaning = __( 'The service had an internal error while handling the request.', 'notivane-order-alerts' );
-				$action  = __( 'Try again in a few minutes. The plugin already retries a failed message a few times; if it keeps failing, contact support with the response shown here.', 'notivane-order-alerts' );
+			case 502:
+			case 503:
+			case 504:
+				$meaning = __( 'The service answered with a server error, or did not answer at all before the request timed out. The message may already have reached the recipient: this answer is written after the request arrived, so it does not prove that nothing was sent.', 'notivane-order-alerts' );
+				$action  = __( 'Open the conversation with this number on the service and check whether the message arrived before sending it again. The plugin does not repeat this send on its own, so nobody receives it twice; if it keeps happening, contact support with the response shown here.', 'notivane-order-alerts' );
 				break;
 			case 0:
 				$meaning = __( 'The request never reached the service. This is a network problem on the site or in its hosting.', 'notivane-order-alerts' );
@@ -439,10 +609,16 @@ class W360N_API {
 		}
 
 		if ( '' !== $error ) {
+			$shown = self::error_text( $error );
+
+			if ( '' === $shown ) {
+				$shown = (string) $error;
+			}
+
 			$action = $action . ' ' . sprintf(
 				/* translators: %s: error string returned by the API. */
 				__( 'The service said: %s', 'notivane-order-alerts' ),
-				$error
+				$shown
 			);
 		}
 
@@ -460,14 +636,43 @@ class W360N_API {
 	 * @param array      $params  Query parameters, without the token.
 	 * @param array|null $body    JSON body for a POST request.
 	 * @param string     $method  GET or POST.
+	 * @param string     $idempotency_key Key the service uses to recognise a repeated send; '' sends no header.
 	 * @return array
 	 */
-	public function request( $path, array $params = array(), $body = null, $method = 'GET' ) {
+	public function request( $path, array $params = array(), $body = null, $method = 'GET', $idempotency_key = '' ) {
 		$method = 'POST' === strtoupper( (string) $method ) ? 'POST' : 'GET';
 		$path   = ltrim( (string) $path, '/' );
 
 		if ( $this->sandbox ) {
 			$params['sandbox'] = 'true';
+		}
+
+		/*
+		 * Without a token the service answers 401, and the plugin used to send the
+		 * request anyway, with every parameter stripped, to learn that. Nothing can
+		 * be sent without a token, so the answer is decided here and no request
+		 * leaves the site.
+		 */
+		if ( '' === (string) $this->token ) {
+			return array(
+				'ok'              => false,
+				'code'            => 401,
+				'success'         => false,
+				'message'         => __( 'No API token is saved, so nothing was sent.', 'notivane-order-alerts' ),
+				'error'           => 'no_token',
+				'response'        => array(),
+				'body'            => array(),
+				'fields'          => array(),
+				'request_url'     => '',
+				'request_method'  => $method,
+				'transport_error' => '',
+				'duration_ms'     => 0,
+				'sandbox'         => $this->sandbox,
+				'path'            => $path,
+				'retryable'       => false,
+				'uncertain'       => false,
+				'headers'         => array(),
+			);
 		}
 
 		$url = self::base_url() . '/api/v1/' . $path;
@@ -495,6 +700,19 @@ class W360N_API {
 				),
 				'body'        => wp_json_encode( $payload ),
 			);
+
+			/*
+			 * The service stores this key for 24 hours and answers a repeated request
+			 * with the first answer, so a second copy of the same event is stopped on
+			 * the network even when two requests leave at the same moment. It is sent
+			 * only when the caller has one: an event with no order to key on sends no
+			 * header, and neither does any other call.
+			 */
+			$idem = strtolower( trim( (string) $idempotency_key ) );
+
+			if ( '' !== $idem ) {
+				$args['headers']['Idempotency-Key'] = $idem;
+			}
 
 			$response = wp_remote_post( $url, $args );
 			$method   = 'POST';
@@ -527,24 +745,60 @@ class W360N_API {
 			'duration_ms'     => $elapsed,
 			'sandbox'         => $this->sandbox,
 			'path'            => $path,
+			'retryable'       => false,
+			'uncertain'       => false,
+			'headers'         => array(),
 		);
 
 		if ( is_wp_error( $response ) ) {
 			$result['transport_error'] = self::redact( $response->get_error_message(), $this->token );
 			$result['message']         = $result['transport_error'];
 			$result['fields']          = array( array( 'transport', $result['transport_error'] ) );
+			$result['retryable']       = self::transport_retryable( $result['transport_error'] );
+
+			/*
+			 * A timeout is not proof that nothing arrived: the request can reach
+			 * the service, be delivered to the recipient, and only then fail to
+			 * answer. Only an error raised before the request left the site (no DNS
+			 * answer, no connection, no TLS) is a known failure; everything else
+			 * leaves the outcome open.
+			 */
+			$result['uncertain'] = ! $result['retryable'];
 			return $result;
 		}
 
 		$result['code'] = (int) wp_remote_retrieve_response_code( $response );
+
+		/*
+		 * The response headers are kept because a rate limit answers with
+		 * Retry-After, and that is the delay the service asked for.
+		 */
+		$headers = wp_remote_retrieve_headers( $response );
+		$headers = is_object( $headers ) && method_exists( $headers, 'getAll' ) ? $headers->getAll() : (array) $headers;
+
+		foreach ( $headers as $header_name => $header_value ) {
+			$result['headers'][ strtolower( (string) $header_name ) ] = is_array( $header_value ) ? implode( ', ', $header_value ) : (string) $header_value;
+		}
+
+		/*
+		 * Only an answer that proves the message was not accepted may be sent
+		 * again: a rate limit or a server error. Everything else, including a
+		 * request that timed out without an answer, is never repeated, because
+		 * the service may already have delivered it.
+		 */
+		$result['retryable'] = ( 429 === $result['code'] || $result['code'] >= 500 );
 		$raw            = (string) wp_remote_retrieve_body( $response );
 		$decoded        = json_decode( $raw, true );
 
 		if ( ! is_array( $decoded ) ) {
 			$result['message']         = __( 'The service did not return JSON, so this request cannot be confirmed.', 'notivane-order-alerts' );
-			$result['error']           = mb_substr( wp_strip_all_tags( $raw ), 0, 300 );
+			$result['error']           = self::redact( mb_substr( wp_strip_all_tags( $raw ), 0, 300 ), $this->token );
 			$result['transport_error'] = $result['message'];
 			$result['fields']          = array( array( 'body', self::redact( mb_substr( wp_strip_all_tags( $raw ), 0, 300 ), $this->token ) ) );
+
+			// An answer that is not JSON proves nothing about the message: a 2xx
+			// may have been written after delivery, and a 5xx may be a proxy page.
+			$result['uncertain'] = ( $result['code'] < 400 || $result['code'] >= 500 );
 			return $result;
 		}
 
@@ -557,7 +811,37 @@ class W360N_API {
 
 		$result['ok'] = $result['code'] >= 200 && $result['code'] < 300 && $result['success'] && '' === $result['error'];
 
+		/*
+		 * A 4xx is the service refusing the request before it reached the
+		 * recipient, so nothing was sent. Anything else that is not a confirmed
+		 * success leaves the outcome open: a 5xx may be written after the message
+		 * went out, and a 2xx that says success:false may still have delivered it.
+		 */
+		$result['uncertain'] = ! $result['ok'] && ( $result['code'] < 400 || $result['code'] >= 500 );
+
 		return $result;
+	}
+
+	/**
+	 * The status one request deserves in the log.
+	 *
+	 * 'sent'    the service confirmed it.
+	 * 'failed'  nothing reached the recipient: the service refused it (4xx), or
+	 *           the request provably never left the site. Sending it again is safe.
+	 * 'unknown' the request may have been delivered and the service did not
+	 *           confirm it: a timeout, a 5xx, or an answer that is not JSON. The
+	 *           log says so instead of "failed", because a merchant who reads
+	 *           "failed" sends again and the customer receives it twice.
+	 *
+	 * @param array $result Result from request() or send_message().
+	 * @return string sent, failed or unknown.
+	 */
+	public static function outcome( array $result ) {
+		if ( ! empty( $result['ok'] ) ) {
+			return 'sent';
+		}
+
+		return ! empty( $result['uncertain'] ) ? 'unknown' : 'failed';
 	}
 
 	/**
@@ -579,8 +863,12 @@ class W360N_API {
 		// reason in that case (no token saved, no device, a network error), so it
 		// is shown as it is instead of being dressed up as a service failure.
 		if ( 0 === $code ) {
+			$uncertain = empty( $result['retryable'] )
+				? __( ' The service did not answer, so this message may already have reached the recipient. It is not sent again automatically, so nobody receives it twice.', 'notivane-order-alerts' )
+				: '';
+
 			if ( '' !== $message ) {
-				return $message;
+				return trim( $message . $uncertain );
 			}
 
 			$transport = isset( $result['transport_error'] ) ? trim( (string) $result['transport_error'] ) : '';
@@ -591,7 +879,7 @@ class W360N_API {
 			}
 		}
 
-		$explained = self::explain( $code );
+		$explained = self::explain( $code, $error );
 		$text      = trim( $explained['meaning'] . ' ' . $explained['action'] );
 
 		if ( '' !== $message && false === strpos( $text, $message ) ) {
@@ -608,7 +896,7 @@ class W360N_API {
 	 * @param array  $args Type specific parameters, without the token.
 	 * @return array
 	 */
-	public function send_message( $type, array $args ) {
+	public function send_message( $type, array $args, $idempotency_key = '' ) {
 		$paths = array(
 			'text'  => 'send-text',
 			'image' => 'send-image',
@@ -618,6 +906,61 @@ class W360N_API {
 		);
 
 		$type = isset( $paths[ $type ] ) ? $type : 'text';
+
+		if ( 'text' === $type && ( ! isset( $args['msg'] ) || '' === trim( (string) $args['msg'] ) ) ) {
+			return array(
+				'ok'              => false,
+				'code'            => 0,
+				'success'         => false,
+				'message'         => __( 'Nothing was sent: the message is empty once the variables are filled.', 'notivane-order-alerts' ),
+				'error'           => __( 'empty_message', 'notivane-order-alerts' ),
+				'fields'          => array(),
+				'response'        => array(),
+				'body'            => array(),
+				'request_url'     => '',
+				'request_method'  => 'POST',
+				'transport_error' => '',
+				'duration_ms'     => 0,
+				'sandbox'         => $this->sandbox,
+				'path'            => $paths[ $type ],
+				'attempts'        => 0,
+				'retryable'       => false,
+			);
+		}
+
+		$length_field = ( 'text' === $type ) ? 'msg' : 'caption';
+		$length_text  = isset( $args[ $length_field ] ) ? (string) $args[ $length_field ] : '';
+		$length_limit = (int) W360N_Admin::TEMPLATE_LIMIT;
+
+		if ( mb_strlen( $length_text ) > $length_limit ) {
+			$length_reason = sprintf(
+				/* translators: 1: the length of the message once the variables are filled, 2: the limit for one message. */
+				__( 'The message is %1$s characters once the variables are filled, and the limit is %2$s. Nothing was sent.', 'notivane-order-alerts' ),
+				number_format_i18n( mb_strlen( $length_text ) ),
+				number_format_i18n( $length_limit )
+			);
+
+			W360N_Events::log_skipped( 'api', 'send_' . $type, '', '', $length_reason );
+
+			return array(
+				'ok'              => false,
+				'code'            => 0,
+				'success'         => false,
+				'message'         => $length_reason,
+				'error'           => 'too_long_after_fill',
+				'fields'          => array(),
+				'response'        => array(),
+				'body'            => array(),
+				'request_url'     => '',
+				'request_method'  => 'POST',
+				'transport_error' => '',
+				'duration_ms'     => 0,
+				'sandbox'         => $this->sandbox,
+				'path'            => $paths[ $type ],
+				'attempts'        => 0,
+				'retryable'       => false,
+			);
+		}
 
 		if ( '' === $this->token ) {
 			return array(
@@ -643,7 +986,7 @@ class W360N_API {
 			$args
 		);
 
-		return $this->request( $paths[ $type ], $params );
+		return $this->request( $paths[ $type ], $params, null, 'GET', $idempotency_key );
 	}
 
 	/**
@@ -671,9 +1014,10 @@ class W360N_API {
 	 * @param int    $attempts Maximum attempts.
 	 * @param string $type     Message type.
 	 * @param array  $extra    Extra parameters for the type.
+	 * @param string $idempotency_key Key the service uses to recognise a repeated send; sent with every attempt.
 	 * @return array{ok:bool,attempts:int,error:string,detail:string,result:array}
 	 */
-	public function send_with_retry( $jid, $message, $attempts = 3, $type = 'text', array $extra = array() ) {
+	public function send_with_retry( $jid, $message, $attempts = 3, $type = 'text', array $extra = array(), $idempotency_key = '' ) {
 		$attempts = max( 1, min( 5, (int) $attempts ) );
 		$tried    = 0;
 		$result   = array();
@@ -705,7 +1049,7 @@ class W360N_API {
 			}
 
 			$tried  = $i;
-			$result = $this->send_message( $type, $args );
+			$result = $this->send_message( $type, $args, $idempotency_key );
 
 			if ( ! empty( $result['ok'] ) ) {
 				return array(
@@ -717,7 +1061,17 @@ class W360N_API {
 				);
 			}
 
-			$retry = 0 === (int) $result['code'] || (int) $result['code'] >= 500 || 429 === (int) $result['code'];
+			/*
+			 * Only a request that provably never left the site is repeated here: no
+			 * DNS answer, no connection, no TLS. Everything the service answered is
+			 * left to the caller, which decides what the claim does next, because an
+			 * answer that arrived is not proof the message was not delivered: a 5xx
+			 * may have been written after the recipient got it, and repeating an
+			 * ambiguous outcome multiplies the chance of a second copy. The
+			 * 'retryable' field keeps its own meaning for the reason text and the
+			 * screens; only this loop's decision is narrower.
+			 */
+			$retry = ( 0 === (int) $result['code'] && self::transport_retryable( (string) $result['transport_error'] ) );
 
 			if ( ! $retry || $i === $attempts ) {
 				break;

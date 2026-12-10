@@ -17,13 +17,25 @@ function w360n_uninstall_site() {
 
 	$settings = get_option( 'w360n_settings', array() );
 
-	if ( ! is_array( $settings ) || empty( $settings['delete_data_on_uninstall'] ) ) {
+	if ( ! is_array( $settings ) ) {
+		return;
+	}
+
+	/*
+	 * The shop decides what an uninstall removes. With the option off nothing
+	 * goes, the API token and the webhook key included: they are part of the
+	 * settings the shop asked to keep, and a reinstall carries on with them
+	 * instead of asking for them again. With the option on everything goes,
+	 * and the credentials go with the settings array below.
+	 */
+	if ( empty( $settings['delete_data_on_uninstall'] ) ) {
 		return;
 	}
 
 	delete_option( 'w360n_settings' );
 	delete_option( 'w360n_usage' );
 	delete_option( 'w360n_db_version' );
+	delete_option( 'w360n_miss' );
 
 	// Remove the per-user dismissal of the setup notice.
 	delete_metadata( 'user', 0, 'w360n_setup_notice_dismissed', '', true );
@@ -39,6 +51,14 @@ function w360n_uninstall_site() {
 		$wpdb->prepare(
 			"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s",
 			$wpdb->esc_like( 'w360n_seen_' ) . '%'
+		)
+	);
+	// The per-record miss counters an earlier version wrote one option at a time.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- removing this plugin's own options, prefix is a constant.
+	$wpdb->query(
+		$wpdb->prepare(
+			"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s",
+			$wpdb->esc_like( 'w360n_miss_' ) . '%'
 		)
 	);
 
@@ -73,10 +93,11 @@ function w360n_uninstall_site() {
 	}
 
 	/*
-	 * A finished action keeps the message text and the number in the queue
-	 * table, and unscheduling only clears the pending ones. Every row this
-	 * plugin owns is removed here, whatever its state, so the text and the
-	 * number do not survive the plugin.
+	 * A finished action stays in the queue table, and unscheduling only clears
+	 * the pending ones. Since 1.1.8 a row holds a reference, the integration and
+	 * the event, never the message, but a row queued by an earlier version still
+	 * carries the text and the number, so every row this plugin owns is removed
+	 * here whatever its state.
 	 */
 	$w360n_actions_table = $wpdb->prefix . 'actionscheduler_actions';
 

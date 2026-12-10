@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Notivane Order Alerts
  * Description:       Sends store and site notifications as chat messages through your own messaging account.
- * Version:           1.1.7
+ * Version:           1.1.10
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Notivane
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'W360N_VERSION', '1.1.7' );
+define( 'W360N_VERSION', '1.1.10' );
 define( 'W360N_DB_VERSION', '1.1.0' );
 define( 'W360N_FILE', __FILE__ );
 define( 'W360N_DIR', plugin_dir_path( __FILE__ ) );
@@ -25,6 +25,8 @@ define( 'W360N_URL', plugin_dir_url( __FILE__ ) );
 require_once W360N_DIR . 'includes/class-w360n-settings.php';
 require_once W360N_DIR . 'includes/class-w360n-api.php';
 require_once W360N_DIR . 'includes/class-w360n-log.php';
+require_once W360N_DIR . 'includes/class-w360n-media-url.php';
+require_once W360N_DIR . 'includes/class-w360n-queue.php';
 require_once W360N_DIR . 'includes/class-w360n-guard.php';
 require_once W360N_DIR . 'includes/class-w360n-templates.php';
 require_once W360N_DIR . 'includes/class-w360n-events.php';

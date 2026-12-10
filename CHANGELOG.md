@@ -21,6 +21,34 @@ Release dates are the dates the version was uploaded to its distribution channel
 - The AI writer never sends a message and never saves one: it writes text into a field and stops there.
 - Not submitted to WordPress.org.
 
+## [1.1.10] - December 10, 2026
+
+### Fixed
+- A message is measured once its variables are filled, not only as it was typed. If the finished text is longer than 4,096 characters nothing is sent, no request leaves the site, and the Log gets one line with the real length and the limit. The ceiling on the template screen and in its counter now comes from one constant instead of a number written into the page and the script.
+- An amount with more than one dot and no thousands group, such as `1.2.5`, is written into the message as it arrived, with its currency code and one line in the Log. It used to lose every dot but the last and go out as `12.50`, a wrong amount with nothing recorded. A proper thousands group such as `1.250.000` is read as before.
+
+### Changed
+- The line that describes the retry setting now says what happens: the setting covers retries after a connection failure, a rate limit is retried separately at most twice, a server error is tried once and logged as unknown, and a request that timed out is not sent again.
+- The campaign and template help now state that the service fills `{{name}}` and `{{phone}}` for each recipient, so a campaign message can be longer than the ceiling by the time it is sent and that growth cannot be measured on the site.
+
+## [1.1.9] - not published
+
+1.1.9 was built and replaced by 1.1.10 before it was submitted. Its full change list is in the plugin readme, which ships in 1.1.10. The changes that matter most:
+
+- A message that fills to nothing is refused instead of sent, and the API client refuses an empty text itself as a last guard.
+- A country code is judged as it arrived, so a broken value such as `E1G` is refused instead of being cleaned into `EG`.
+- A webhook body with no order number is checked for repeats, so the same body sent twice by the provider no longer produces two messages.
+- The log keeps its context as valid JSON, so the Log screen shows the fields again.
+- One money reader decides what a store's total is, with the currency's own decimals, and a value whose separators cannot be read is written as it arrived with a line in the Log.
+- A request that timed out is not sent again. A timeout or a 5xx is logged as unknown, a 4xx refusal as failed, and the Log tab has an Unknown filter.
+
+## [1.1.8] - not published
+
+1.1.8 was built and replaced by 1.1.9 before it was submitted. Its change list is in the plugin readme.
+
+- A queued send no longer puts the message text or the recipient numbers into the Action Scheduler row. The row keeps a reference, and the text and the numbers wait in a temporary record that is deleted when the queued send reads it.
+- WooCommerce: an order created outside the checkout now sends Order placed. A checkout order is not announced twice.
+
 ## [1.1.7] - December 7, 2026
 
 ### Fixed
@@ -101,4 +129,5 @@ Release dates are the dates the version was uploaded to its distribution channel
 - First version uploaded to WordPress.org.
 
 [1.2.0]: https://github.com/whats360-api/whats360-wordpress-plugin/releases/tag/v1.2.0
+[1.1.10]: https://github.com/whats360-api/whats360-wordpress-plugin/releases/tag/v1.1.10
 [1.1.7]: https://github.com/whats360-api/whats360-wordpress-plugin/releases/tag/v1.1.7

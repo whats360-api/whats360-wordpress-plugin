@@ -341,7 +341,9 @@ class W360N_UI {
 		$map    = array(
 			'sent'      => '#00a32a',
 			'failed'    => '#d63638',
+			'unknown'   => '#dba617',
 			'skipped'   => '#996800',
+			'queued'    => '#2271b1',
 			'connected' => '#00a32a',
 			'pending'   => '#996800',
 			'offline'   => '#787c82',
@@ -435,6 +437,7 @@ class W360N_UI {
 		printf( '<th scope="col">%s</th>', esc_html( $heading ) );
 		printf( '<th scope="col">%s</th>', esc_html__( 'Sent', 'notivane-order-alerts' ) );
 		printf( '<th scope="col">%s</th>', esc_html__( 'Failed', 'notivane-order-alerts' ) );
+		printf( '<th scope="col">%s</th>', esc_html__( 'Unknown', 'notivane-order-alerts' ) );
 		printf( '<th scope="col">%s</th>', esc_html__( 'Skipped', 'notivane-order-alerts' ) );
 		printf( '<th scope="col">%s</th>', esc_html__( 'Total', 'notivane-order-alerts' ) );
 		printf( '<th scope="col">%s</th>', esc_html__( 'Success rate', 'notivane-order-alerts' ) );
@@ -446,10 +449,11 @@ class W360N_UI {
 			$rate  = $row['total'] > 0 ? round( ( $row['sent'] / $row['total'] ) * 100, 1 ) : 0;
 
 			printf(
-				'<tr><td>%1$s</td><td>%2$d</td><td>%3$d</td><td>%4$d</td><td>%5$d</td><td>%6$s%%</td></tr>',
+				'<tr><td>%1$s</td><td>%2$d</td><td>%3$d</td><td>%4$d</td><td>%5$d</td><td>%6$d</td><td>%7$s%%</td></tr>',
 				esc_html( $shown ),
 				(int) $row['sent'],
 				(int) $row['failed'],
+				isset( $row['unknown'] ) ? (int) $row['unknown'] : 0,
 				(int) $row['skipped'],
 				(int) $row['total'],
 				esc_html( (string) $rate )
@@ -468,11 +472,12 @@ class W360N_UI {
 	 * @param string $class        Form class.
 	 * @return void
 	 */
-	public static function form_open( $action, $nonce_action, array $hidden = array(), $class = '' ) {
+	public static function form_open( $action, $nonce_action, array $hidden = array(), $class = '', $enctype = '' ) {
 		printf(
-			'<form method="post" action="%1$s" class="%2$s">',
+			'<form method="post" action="%1$s" class="%2$s"%3$s>',
 			esc_url( admin_url( 'admin-post.php' ) ),
-			esc_attr( $class )
+			esc_attr( $class ),
+			'' !== $enctype ? ' enctype="' . esc_attr( $enctype ) . '"' : ''
 		);
 
 		printf( '<input type="hidden" name="action" value="%s" />', esc_attr( $action ) );
@@ -573,7 +578,7 @@ class W360N_UI {
 	 */
 	public static function require_capability() {
 		if ( ! self::can_manage() ) {
-			wp_die( esc_html__( 'You are not allowed to change these settings.', 'notivane-order-alerts' ) );
+			wp_die( esc_html__( 'You are not allowed to change these settings.', 'notivane-order-alerts' ), '', array( 'response' => 403 ) );
 		}
 	}
 }

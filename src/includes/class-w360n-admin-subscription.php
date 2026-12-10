@@ -34,7 +34,13 @@ class W360N_Admin_Subscription {
 		$settings = W360N_Settings::get();
 		$usage    = W360N_Settings::usage();
 		$devices  = count( $settings['devices'] );
-		$month    = gmdate( 'Y-m-01 00:00:00' );
+		/*
+		 * The site's own month, not UTC: every log row is written with
+		 * current_time( 'mysql' ), so a UTC boundary counted the first hours of a
+		 * month in UTC and left the messages sent in those hours out of both
+		 * months. The usage counters in Settings use the same boundary.
+		 */
+		$month    = current_time( 'Y-m-01 00:00:00' );
 		$messages = W360N_Log::sent_since( $month );
 
 		echo '<h2>' . esc_html__( 'Subscription and limits', 'notivane-order-alerts' ) . ' ' . W360N_UI::help( 'w360n-guide-subscription' ) . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- help() escapes its own output.
@@ -134,8 +140,20 @@ class W360N_Admin_Subscription {
 
 		$settings['plan_name'] = isset( $_POST['plan_name'] ) ? sanitize_text_field( wp_unslash( $_POST['plan_name'] ) ) : '';
 
-		foreach ( array( 'limit_devices', 'limit_messages', 'limit_requests', 'limit_campaigns' ) as $key ) {
-			$settings[ $key ] = isset( $_POST[ $key ] ) ? max( 0, (int) $_POST[ $key ] ) : 0;
+		/*
+		 * Each limit has a ceiling as well as a floor: zero means unlimited, and
+		 * a value above the ceiling is stored as the ceiling so a mistyped number
+		 * cannot become a limit nothing will ever reach.
+		 */
+		$ceilings = array(
+			'limit_devices'   => 1000,
+			'limit_messages'  => 1000000,
+			'limit_requests'  => 1000000,
+			'limit_campaigns' => 100000,
+		);
+
+		foreach ( $ceilings as $key => $ceiling ) {
+			$settings[ $key ] = isset( $_POST[ $key ] ) ? max( 0, min( $ceiling, (int) $_POST[ $key ] ) ) : 0;
 		}
 
 		W360N_Settings::save( $settings );

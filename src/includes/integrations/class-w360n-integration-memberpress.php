@@ -137,7 +137,13 @@ class W360N_Integration_MemberPress extends W360N_Integration_Base {
 			array(
 				'{customer_name}'  => $this->text( $name ),
 				'{order_number}'   => $this->text( $this->attr( $data, array( 'id', 'trans_num' ) ) ),
-				'{order_total}'    => $this->text( $this->attr( $data, array( 'total', 'amount' ) ) ),
+				/*
+				 * MemberPress's unit is not confirmed: total may be in the
+				 * smallest unit. The digits are taken as MemberPress sends them
+				 * and the currency goes beside them, so the message never
+				 * carries a bare number.
+				 */
+				'{order_total}'    => W360N_Templates::money_display( $this->attr( $data, array( 'total', 'amount' ) ), $this->attr( $data, array( 'currency', 'currency_code' ) ) ),
 				'{order_status}'   => $this->text( $this->attr( $data, array( 'status' ) ) ),
 				'{tracking_link}'  => '',
 				'{customer_phone}' => '',

@@ -77,7 +77,7 @@ class W360N_Admin_Reports {
 	public static function render() {
 		$period = self::period();
 		$counts = W360N_Log::counts( $period['from'], $period['to'] );
-		$total  = (int) $counts['sent'] + (int) $counts['failed'] + (int) $counts['skipped'];
+		$total  = (int) $counts['sent'] + (int) $counts['failed'] + (int) $counts['unknown'] + (int) $counts['skipped'];
 		$rate   = $total > 0 ? round( ( (int) $counts['sent'] / $total ) * 100, 1 ) : 0;
 
 		echo '<h2>' . esc_html__( 'Reports', 'notivane-order-alerts' ) . ' ' . W360N_UI::help( 'w360n-guide-reports' ) . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- help() escapes its own output.
@@ -108,7 +108,9 @@ class W360N_Admin_Reports {
 		$cards = array(
 			__( 'Messages sent', 'notivane-order-alerts' ) => (int) $counts['sent'],
 			__( 'Failed', 'notivane-order-alerts' )       => (int) $counts['failed'],
+			__( 'Unknown', 'notivane-order-alerts' )      => (int) $counts['unknown'],
 			__( 'Skipped', 'notivane-order-alerts' )      => (int) $counts['skipped'],
+			__( 'Queued', 'notivane-order-alerts' )       => isset( $counts['queued'] ) ? (int) $counts['queued'] : 0,
 			__( 'Success rate', 'notivane-order-alerts' ) => $rate . '%',
 		);
 
@@ -123,6 +125,95 @@ class W360N_Admin_Reports {
 		echo '</div>';
 
 		echo '<div class="w360n-card">';
+		echo '<h2>' . esc_html__( 'Queue health', 'notivane-order-alerts' ) . '</h2>';
+		echo '<p class="description">' . esc_html__( 'A message gets its log row the moment the plugin decides to send it, with the status queued, and that row becomes the real outcome when the send runs. This block shows whether the queue that runs those sends is moving.', 'notivane-order-alerts' ) . '</p>';
+
+		$queue = W360N_Queue::health();
+
+		$store_text = array(
+			'action-scheduler' => __( 'This site sends through Action Scheduler, the queue WooCommerce brings.', 'notivane-order-alerts' ),
+			'wp-cron'          => __( 'This site has no Action Scheduler, so a delayed send waits on WP-Cron.', 'notivane-order-alerts' ),
+			'none'             => __( 'This site has no queue: every message is sent straight away, in the request that saw the event.', 'notivane-order-alerts' ),
+		);
+
+		$oldest_due = (int) $queue['oldest_due'] > 0
+			/* translators: %s: how long ago. */
+			? sprintf( __( '%s ago', 'notivane-order-alerts' ), human_time_diff( time() - (int) $queue['oldest_due'], time() ) )
+			: __( 'Nothing is due', 'notivane-order-alerts' );
+
+		$next_at = '' !== (string) $queue['next_at']
+			? get_date_from_gmt( (string) $queue['next_at'], 'Y-m-d H:i' )
+			: '';
+
+		echo '<table class="widefat striped w360n-table" style="max-width:820px;"><tbody>';
+
+		printf(
+			'<tr><th scope="row">%1$s</th><td>%2$s</td></tr>',
+			esc_html__( 'How sends leave this site', 'notivane-order-alerts' ),
+			esc_html( isset( $store_text[ (string) $queue['store'] ] ) ? $store_text[ (string) $queue['store'] ] : $store_text['none'] )
+		);
+		printf(
+			'<tr><th scope="row">%1$s</th><td>%2$s</td></tr>',
+			esc_html__( 'Waiting to run', 'notivane-order-alerts' ),
+			esc_html( (string) (int) $queue['pending'] )
+		);
+		printf(
+			'<tr><th scope="row">%1$s</th><td>%2$s</td></tr>',
+			esc_html__( 'Running right now', 'notivane-order-alerts' ),
+			esc_html( (string) (int) $queue['in_progress'] )
+		);
+		printf(
+			'<tr><th scope="row">%1$s</th><td>%2$s</td></tr>',
+			esc_html__( 'Due already and not run', 'notivane-order-alerts' ),
+			esc_html( (string) (int) $queue['due'] )
+		);
+		printf(
+			'<tr><th scope="row">%1$s</th><td>%2$s</td></tr>',
+			esc_html__( 'Oldest of those was due', 'notivane-order-alerts' ),
+			esc_html( $oldest_due )
+		);
+
+		if ( '' !== $next_at ) {
+			printf(
+				'<tr><th scope="row">%1$s</th><td>%2$s</td></tr>',
+				esc_html__( 'Next delayed send is due', 'notivane-order-alerts' ),
+				esc_html( $next_at )
+			);
+		}
+
+		printf(
+			'<tr><th scope="row">%1$s</th><td>%2$s</td></tr>',
+			esc_html__( 'Messages the log still shows as queued', 'notivane-order-alerts' ),
+			esc_html( (string) ( isset( $counts['queued'] ) ? (int) $counts['queued'] : 0 ) )
+		);
+
+		echo '</tbody></table>';
+
+		/*
+		 * The alarm is the overdue count alone. A delayed send scheduled for a
+		 * minute from now is a message doing what it was told, so it is counted
+		 * as waiting and never as a problem: a warning that fires on every
+		 * delayed message is a warning a shop owner switches off.
+		 */
+		if ( (int) $queue['due'] > 0 ) {
+			printf(
+				'<p class="description" style="color:#d63638">%s</p>',
+				esc_html(
+					sprintf(
+						/* translators: 1: number of actions, 2: how long ago the oldest was due. */
+						__( '%1$d queued action(s) were due already and have not run. The oldest was due %2$s. Nothing that is waiting is sent until WP-Cron runs, so check that the site gets traffic or that the host runs cron from the server.', 'notivane-order-alerts' ),
+						(int) $queue['due'],
+						human_time_diff( time() - (int) $queue['oldest_due'], time() )
+					)
+				)
+			);
+		} else {
+			echo '<p class="description">' . esc_html__( 'No queued action is due yet, so the queue is not behind. An action scheduled for a later time is a delayed send doing what it was told.', 'notivane-order-alerts' ) . '</p>';
+		}
+
+		echo '</div>';
+
+		echo '<div class="w360n-card">';
 		echo '<h2>' . esc_html__( 'Messages per day', 'notivane-order-alerts' ) . '</h2>';
 		$daily = W360N_Log::daily( $period['from'], $period['to'] );
 		$rows  = array();
@@ -130,7 +221,7 @@ class W360N_Admin_Reports {
 		foreach ( $daily as $day ) {
 			$rows[] = array(
 				'label' => $day['day'],
-				'value' => $day['sent'] + $day['failed'] + $day['skipped'],
+				'value' => $day['sent'] + $day['failed'] + $day['unknown'] + $day['skipped'],
 			);
 		}
 

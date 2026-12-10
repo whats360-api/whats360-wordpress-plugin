@@ -206,7 +206,13 @@ class W360N_Admin_Devices {
 		}
 
 		foreach ( $candidates as $value ) {
-			if ( 0 === stripos( $value, 'data:image' ) ) {
+			/*
+			 * Only the four image types a QR code is actually returned in. The
+			 * generic "data:image" prefix also matches data:image/svg+xml, which is
+			 * a document that can carry script; it has no business in an img tag
+			 * built from a service answer.
+			 */
+			if ( preg_match( '#^data:image/(?:png|jpe?g|gif|webp);base64,#i', $value ) ) {
 				$image = $value;
 				break;
 			}

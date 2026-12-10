@@ -71,13 +71,15 @@ class W360N_Integration_SureCart extends W360N_Integration_Base {
 		add_action( 'surecart/purchase_created', array( $this, 'on_created' ), 10, 1 );
 		add_action( 'surecart/purchase_revoked', array( $this, 'on_revoked' ), 10, 1 );
 		/*
-		 * The paid event comes from the order, not from purchase_invoked. SureCart
+		 * The paid event comes from the confirmed checkout (the order), not from
+		 * purchase_invoked. There is no order_updated action in SureCart, so the
+		 * checkout_confirmed action is the one that fires. SureCart
 		 * fires purchase_invoked when access is granted - a subscription being
 		 * restored or access granted by hand - so it does not prove a payment, and
 		 * hanging a "paid" notification on it would message the shop on a
 		 * restoration. Their own documentation reads the order status for this.
 		 */
-		add_action( 'surecart/order_updated', array( $this, 'on_order_updated' ), 10, 2 );
+		add_action( 'surecart/checkout_confirmed', array( $this, 'on_order_updated' ), 10, 2 );
 	}
 
 	/**
@@ -143,13 +145,38 @@ class W360N_Integration_SureCart extends W360N_Integration_Base {
 			$event,
 			array(
 				'{customer_name}'  => $this->text( $name ),
-				'{order_number}'   => $this->text( $this->attr( $purchase, array( 'number', 'id' ) ) ),
-				'{order_total}'    => $this->text( $this->attr( $purchase, array( 'total_display_amount', 'display_amount', 'amount' ) ) ),
+				'{order_number}'   => $this->text( $this->attr( $purchase, array( 'number' ) ) ?: $this->attr( $this->attr( $purchase, array( 'initial_order', 'order' ) ), array( 'number' ) ) ),
+				'{order_total}'    => $this->order_total( $purchase ),
 				'{order_status}'   => $this->text( $this->attr( $purchase, array( 'status' ) ) ),
 				'{tracking_link}'  => '',
 				'{customer_phone}' => $this->text( $this->attr( $customer, array( 'phone' ) ) ),
 			),
-			$country
+			$country,
+			(string) $this->attr( $purchase, array( 'id' ) )
 		);
 	}
+	/**
+	 * The order total, from whichever field SureCart sent.
+	 *
+	 * The two kinds of field are not the same unit and must not be read the same
+	 * way. amount is the smallest unit: SureCart's own documentation says "The
+	 * amount in cents to be charged ... 9900 is equivalent to $99", so it goes to
+	 * money() with minor units and the currency divides it. total_display_amount
+	 * and display_amount are strings already written for display, such as
+	 * $25.00, so they go to money_display() and are never divided.
+	 *
+	 * @param mixed $purchase Purchase object or array.
+	 * @return string
+	 */
+	private function order_total( $purchase ) {
+		$currency = $this->attr( $purchase, array( 'currency', 'currency_code' ) );
+		$display  = $this->attr( $purchase, array( 'total_display_amount', 'display_amount' ) );
+
+		if ( is_scalar( $display ) && '' !== trim( (string) $display ) ) {
+			return W360N_Templates::money_display( $display, $currency );
+		}
+
+		return W360N_Templates::money( $this->attr( $purchase, array( 'amount' ) ), $currency, 'minor' );
+	}
+
 }

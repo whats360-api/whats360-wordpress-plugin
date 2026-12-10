@@ -54,6 +54,18 @@ class W360N_Settings {
 			return;
 		}
 
+		/*
+		 * This runs on plugins_loaded, and the defaults it writes carry translated
+		 * labels, so running it there makes WordPress report early translation
+		 * loading. It waits for init instead, which is still before any event can
+		 * be handled.
+		 */
+		if ( ! did_action( 'init' ) ) {
+			add_action( 'init', array( __CLASS__, 'maybe_upgrade' ), 1 );
+
+			return;
+		}
+
 		if ( false === get_option( self::OPTION, false ) ) {
 			add_option( self::OPTION, self::defaults() );
 		}
@@ -72,10 +84,22 @@ class W360N_Settings {
 	public static function defaults() {
 		$events = array();
 
+		$shipped_languages = array( 'en', 'ar' );
+
 		foreach ( W360N_Templates::all_events() as $event => $label ) {
+			// Only the languages the plugin ships with are stored at install
+			// time. Anything else is added by the user, and appears only then.
+			$texts = array();
+
+			foreach ( W360N_Templates::defaults( $event ) as $code => $text ) {
+				if ( in_array( $code, $shipped_languages, true ) ) {
+					$texts[ $code ] = $text;
+				}
+			}
+
 			$events[ $event ] = array(
 				'enabled'    => 0,
-				'templates'  => W360N_Templates::defaults( $event ),
+				'templates'  => $texts,
 				'recipients' => '',
 				'moderation' => 'approved',
 				'device'     => '',
@@ -147,10 +171,20 @@ class W360N_Settings {
 			$stored = array();
 		}
 
-		$key = substr( (string) preg_replace( '/[^A-Za-z0-9]/', '', wp_generate_password( 40, false, false ) ), 0, 32 );
+		/*
+		 * The key protects the webhook addresses, so it comes from a
+		 * cryptographic source and never from md5() over a pseudo-random
+		 * number. random_bytes() is the source; wp_generate_password() is the
+		 * fallback for a host that cannot provide it.
+		 */
+		try {
+			$key = bin2hex( random_bytes( 16 ) );
+		} catch ( \Exception $e ) {
+			$key = substr( (string) preg_replace( '/[^A-Za-z0-9]/', '', wp_generate_password( 64, false, false ) ), 0, 32 );
+		}
 
-		if ( strlen( $key ) < 8 ) {
-			$key = substr( md5( (string) wp_rand() . (string) time() ), 0, 32 );
+		if ( strlen( $key ) < 32 ) {
+			$key = str_pad( $key, 32, 'x' );
 		}
 
 		$stored['webhook_key'] = $key;
@@ -248,6 +282,49 @@ class W360N_Settings {
 							}
 						}
 					}
+					if ( isset( $values['templates_cleared'] ) && is_array( $values['templates_cleared'] ) ) {
+						foreach ( W360N_Templates::languages() as $code => $label ) {
+							if ( ! empty( $values['templates_cleared'][ $code ] ) ) {
+								$settings[ $group ][ $event ]['templates_cleared'][ $code ] = 1;
+							}
+						}
+					}
+
+					/*
+					 * Per-integration overrides live beside the shared text: the
+					 * event keeps one shared template, and each integration may
+					 * carry its own wording for it.
+					 */
+					if ( isset( $values['by_integration'] ) && is_array( $values['by_integration'] ) ) {
+						foreach ( $values['by_integration'] as $own_id => $own_values ) {
+							$own_id = sanitize_key( (string) $own_id );
+
+							if ( '' === $own_id || ! is_array( $own_values ) ) {
+								continue;
+							}
+
+							$settings[ $group ][ $event ]['by_integration'][ $own_id ] = array(
+								'templates'         => array(),
+								'templates_cleared' => array(),
+							);
+
+							if ( isset( $own_values['templates'] ) && is_array( $own_values['templates'] ) ) {
+								foreach ( W360N_Templates::languages() as $code => $label ) {
+									if ( isset( $own_values['templates'][ $code ] ) && is_string( $own_values['templates'][ $code ] ) ) {
+										$settings[ $group ][ $event ]['by_integration'][ $own_id ]['templates'][ $code ] = $own_values['templates'][ $code ];
+									}
+								}
+							}
+
+							if ( isset( $own_values['templates_cleared'] ) && is_array( $own_values['templates_cleared'] ) ) {
+								foreach ( W360N_Templates::languages() as $code => $label ) {
+									if ( ! empty( $own_values['templates_cleared'][ $code ] ) ) {
+										$settings[ $group ][ $event ]['by_integration'][ $own_id ]['templates_cleared'][ $code ] = 1;
+									}
+								}
+							}
+						}
+					}
 				}
 			}
 		}
@@ -281,10 +358,39 @@ class W360N_Settings {
 	 * Save the whole settings array.
 	 *
 	 * @param array $settings Settings.
-	 * @return void
+	 * @return bool False when a webhook key was refused, true otherwise.
 	 */
 	public static function save( array $settings ) {
+		$refused = false;
+
+		/*
+		 * The three webhook addresses are public, so a key of a few characters is
+		 * a guess away from sending messages on the merchant's account. A new key
+		 * shorter than 8 characters is refused, the previous key is kept, and the
+		 * merchant is told. A key of 8 to 15 characters is accepted, because it
+		 * already protects the address, and the screens warn that 16 or more is
+		 * stronger. A key saved before this rule keeps working either way.
+		 */
+		if ( isset( $settings['webhook_key'] ) ) {
+			$new = trim( (string) $settings['webhook_key'] );
+			$old = get_option( self::OPTION, array() );
+			$old = is_array( $old ) && isset( $old['webhook_key'] ) ? (string) $old['webhook_key'] : '';
+
+			/*
+			 * Only a key that was just changed is judged. A short key saved before
+			 * this rule is sent back unchanged by the form, and refusing it would
+			 * put an error in front of a merchant who only edited another field.
+			 */
+			if ( '' !== $new && strlen( $new ) < 8 && $new !== $old ) {
+				$settings['webhook_key'] = $old;
+				W360N_UI::flash( 'error', __( 'The webhook key must be at least 8 characters. The previous key was kept; use Generate to make a new one.', 'notivane-order-alerts' ) );
+				$refused                 = true;
+			}
+		}
+
 		update_option( self::OPTION, $settings );
+
+		return ! $refused;
 	}
 
 	/**
@@ -329,16 +435,43 @@ class W360N_Settings {
 	/**
 	 * The template for one event in the language in use.
 	 *
-	 * @param string $event Event key.
+	 * @param string $event       Event key.
+	 * @param string $integration Optional integration id. A text saved for one
+	 *                            integration wins over the shared text.
 	 * @return string
 	 */
-	public static function template( $event ) {
+	public static function template( $event, $integration = '' ) {
 		$settings = self::get();
 		$language = W360N_Templates::language();
 		$defaults = W360N_Templates::defaults( $event );
 
-		if ( isset( $settings['events'][ $event ]['templates'][ $language ] ) && '' !== trim( (string) $settings['events'][ $event ]['templates'][ $language ] ) ) {
-			return (string) $settings['events'][ $event ]['templates'][ $language ];
+		if ( '' !== $integration && isset( $settings['events'][ $event ]['by_integration'][ $integration ] ) ) {
+			$own = $settings['events'][ $event ]['by_integration'][ $integration ];
+
+			if ( isset( $own['templates'][ $language ] ) && '' !== trim( (string) $own['templates'][ $language ] ) ) {
+				return (string) $own['templates'][ $language ];
+			}
+
+			if ( ! empty( $own['templates_cleared'][ $language ] ) ) {
+				return '';
+			}
+		}
+
+		if ( isset( $settings['events'][ $event ]['templates'][ $language ] ) ) {
+			$saved = (string) $settings['events'][ $event ]['templates'][ $language ];
+
+			if ( '' !== trim( $saved ) ) {
+				return $saved;
+			}
+
+			/*
+			 * The user emptied this template and saved it: send nothing and let the
+			 * Log record the documented reason. An event that was never saved keeps
+			 * the shipped text through the fallback below.
+			 */
+			if ( ! empty( $settings['events'][ $event ]['templates_cleared'][ $language ] ) ) {
+				return '';
+			}
 		}
 
 		return isset( $defaults[ $language ] ) ? $defaults[ $language ] : $defaults['en'];
@@ -497,7 +630,13 @@ class W360N_Settings {
 	 * @return array
 	 */
 	public static function usage() {
-		$month  = gmdate( 'Y-m' );
+		/*
+		 * The site's own month, the same boundary the log uses: rows are written
+		 * with current_time( 'mysql' ), so a UTC month here would reset the
+		 * counters at a different moment from the one the Messages figure is
+		 * counted on, and the two would disagree for the first hours of a month.
+		 */
+		$month  = current_time( 'Y-m' );
 		$stored = get_option( self::USAGE_OPTION, array() );
 
 		if ( ! is_array( $stored ) || ! isset( $stored['month'] ) || $stored['month'] !== $month ) {

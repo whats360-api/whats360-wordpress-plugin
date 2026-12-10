@@ -22,10 +22,21 @@ Support: https://whats360.live/user/tickets
 | User guide, text | [USER_GUIDE.md](USER_GUIDE.md), in this repository, next to the 1.1.10 source |
 | Download the plugin | https://github.com/whats360-api/whats360-wordpress-plugin/releases/download/v1.1.10/notivane-order-alerts-1.1.10.zip |
 | Release notes | https://github.com/whats360-api/whats360-wordpress-plugin/releases/tag/v1.1.10 |
+| Video tutorials | https://www.youtube.com/playlist?list=PLYCgFoF0S_CxJu0cP_uflzBYnt1RHJZ0a |
 | Product page | https://affiegy.com/whats360-notifications/ |
 | Whats360 | https://whats360.live |
 
-The plugin ships no update mechanism of its own: no update filter, no bundled updater, no self-hosted update endpoint. A site gets a new version when WordPress.org serves one for the slug `notivane-order-alerts`. Version 1.1.10 was uploaded to WordPress.org on 10 December 2026 and is under review there, so until that review finishes the only installable file is the release asset above. See [docs/updates.md](docs/updates.md).
+The plugin ships no update mechanism of its own: no update filter, no bundled updater, no self-hosted update endpoint. A site gets a new version when WordPress.org serves one for the slug `notivane-order-alerts`. Version 1.1.10 was uploaded to WordPress.org on 10 December 2026 and is under review there, so until that review finishes the only installable file is the release asset above. Nothing in this repository updates a site: a new version reaches a site only after WordPress.org finishes its review and publishes it for the slug. See [docs/updates.md](docs/updates.md).
+
+## Screenshots
+
+Real screens of the plugin, taken from the 1.1.7 edition of the user guide (the newest PDF; the version badge in the corner of each screen reads 1.1.7). No mockup, and nothing added to the screen.
+
+| Screen | What it shows |
+|---|---|
+| ![Connection tab](assets/screenshots/01-connection.png) | **Connection**: the API token field, the device id, the default device, the default recipients and the switch that sends every event to the shop's own numbers |
+| ![Templates tab](assets/screenshots/05-templates.png) | **Templates**: every event with its on/off switch, each holding one text per language |
+| ![Log tab](assets/screenshots/17-log.png) | **Log**: one row per attempt, with the Sent, Failed and Skipped filters; this capture is a site that has not sent anything yet |
 
 ---
 
@@ -33,7 +44,7 @@ The plugin ships no update mechanism of its own: no update filter, no bundled up
 
 A WordPress site already knows when something happened: an order was placed, a post was published, a customer registered. This plugin turns those moments into chat messages on the numbers you choose, sent from a device on your own Whats360 account.
 
-It works on any WordPress site, with or without a store. That is the difference from the two Joomla packages in the family: this one is not only about orders, and it can also send a message by hand or to a list of numbers as a campaign.
+It works on any WordPress site, with or without a store. That is the difference from the four Joomla packages in the family: this one is not only about orders, and it can also send a message by hand or to a list of numbers as a campaign.
 
 What a shop owner or site owner gets:
 
@@ -112,7 +123,7 @@ Each integration tab has a switch for the integration and one switch per event. 
 
 ### Step 7. Check the wording
 
-The Templates tab shows the placeholders for the event and a preview of the message. Edit the text, or press **Write with AI** if the AI writer is on. Save.
+The Templates tab shows the placeholders for the event and a preview of the message; the full list per event is under [the variables a message can use](#the-variables-a-message-can-use). Edit the text, or press **Write with AI** if the AI writer is on. Save.
 
 ### Step 8. Place one real order and read the log
 
@@ -187,25 +198,28 @@ The log lives in the site's own database, in the table `wp_w360n_log`. **Keep lo
 
 ## 6. The Whats360 plugin family
 
-Whats360 ships three plugins. They share the same settings shape, the same two ways to send, the same log screen and the same rules about sending twice. What differs is the store each one talks to.
+Whats360 ships five plugins. They share the same settings shape, the same two ways to send, the same log screen and the same rules about sending twice. What differs is the platform and the store each one talks to.
 
 | Plugin | Platform and store | Repository | Package |
 |---|---|---|---|
 | Whats360 Notifications for WordPress (this repository) | WordPress 6.0 or later, with or without a store. WooCommerce, Easy Digital Downloads, SureCart, FluentCart, Ecwid, MemberPress, WP Simple Pay, Salla and Zid each get their own tab | https://github.com/whats360-api/whats360-wordpress-plugin | `notivane-order-alerts-1.1.10.zip` |
 | Whats360 Order Alerts for Joomla | Joomla 5 or 6 with HikaShop | https://github.com/whats360-api/whats360-joomla-plugin | `pkg_whats360_order_alerts-1.5.23.zip` |
-| Whats360 Order Alerts for VirtueMart | Joomla 5 with VirtueMart | https://github.com/whats360-api/whats360-virtuemart-plugin | `pkg_whats360_vm_alerts-1.0.1.zip` |
+| Whats360 Order Alerts for VirtueMart | Joomla 5 with VirtueMart | https://github.com/whats360-api/whats360-virtuemart-plugin | `pkg_whats360_vm_alerts-1.0.2-42f065fa.zip` |
+| Whats360 Order Alerts for J2Commerce | Joomla with J2Commerce | https://github.com/whats360-api/whats360-j2commerce-plugin | `pkg_whats360_j2c_alerts-1.0.1.zip` |
+| Whats360 Order Alerts for Phoca Cart | Joomla with Phoca Cart | https://github.com/whats360-api/whats360-phocacart-plugin | `pkg_whats360_pc_alerts-1.0.0-46dd2fd6.zip` |
 
 **Which one to install**
 
 - A WordPress site: this plugin. It is the only one that also sends site events (new post, comment, user) and the only one with manual sends and campaigns.
 - A Joomla site running HikaShop: the Joomla package. It has the HikaShop bridge, and it also carries retry buttons and a scheduled retry.
 - A Joomla site running VirtueMart: the VirtueMart package. It has the VirtueMart bridge.
-- A Joomla site running both stores: install both Joomla packages. They install as separate extensions with separate settings and separate log tables, and they were tested side by side on the same Joomla 5 site.
+- A Joomla site running J2Commerce or Phoca Cart: the matching package, with the same shape as the other two.
+- A Joomla site running more than one store: install one package per store. They install as separate extensions with separate settings and separate log tables, and the HikaShop and VirtueMart packages were tested side by side on the same Joomla 5 site.
 
-**What all three share**
+**What all five share**
 
 - Messages go out from a device on your own Whats360 account, so the recipient sees a number they may already know.
-- Two transports: the Direct API with a token and a device, or a HookURL from an Incoming webhook (the two Joomla packages offer both; this one uses the Direct API).
+- Two transports: the Direct API with a token and a device, or a HookURL from an Incoming webhook (the Joomla packages offer both; this one uses the Direct API).
 - A read-only log of every attempt and every skip, with the service's own answer.
 - The same placeholder rules: a value the order does not have takes its label with it.
 - The same promise: the plugin reads the store's events and never changes an order, a price, a status or a customer record.
@@ -245,6 +259,28 @@ The plugin screen is one page with nineteen tabs: five that every site uses, nin
 | 17 | Subscription | The four plan limits and the usage bars |
 | 18 | Guide | The full documentation with a search box |
 | 19 | Terms of Use | The terms that apply to this version |
+
+### The variables a message can use
+
+Every event has its own set, and the Templates tab lists them above the text. `{site_name}` works in every event. A value the order does not have takes its label with it, so nobody receives "Total: ".
+
+| Event group | Variables |
+|---|---|
+| Order events (WooCommerce, Easy Digital Downloads, SureCart, FluentCart, Ecwid, MemberPress, WP Simple Pay, Salla, Zid) | `{customer_name}`, `{order_number}`, `{order_total}` (with currency), `{order_status}`, `{tracking_link}` when the store provides one, `{customer_phone}` (can also be the recipient) |
+| New post | `{post_title}`, `{post_url}`, `{author_name}` |
+| New comment | `{comment_author}`, `{comment_content}`, `{post_title}` |
+| New user | `{user_name}`, `{user_email}` |
+| Generic hook (`w360n_notify`) | `{message}`, plus `{site_name}` |
+| Every event above | `{site_name}` |
+
+A campaign uses a second set, with double braces. The service fills the first two for each recipient; the plugin fills the rest on the site before the message leaves it.
+
+| Campaign variable | Who fills it |
+|---|---|
+| `{{name}}` | The service, from each recipient's name |
+| `{{phone}}` | The service, from each recipient's number |
+| `{{site_name}}`, `{{site_url}}`, `{{time}}`, `{{date}}` | The plugin, before sending |
+| `{{var1}}` to `{{var10}}` | The plugin, from the campaign's Variables field |
 
 ## 9. Every setting
 

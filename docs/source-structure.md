@@ -1,13 +1,13 @@
 # Source structure
 
-The plugin source for 1.1.7 is in [`src/`](../src). It is the published build, unpacked, byte for byte.
+The plugin source for 1.1.10 is in [`src/`](../src). It is the published build, unpacked, byte for byte.
 
 ## Where this tree comes from
 
-- Build: `notivane-order-alerts-1.1.7.zip`, the asset on [GitHub Release v1.1.7](../releases/README.md), 110,329 bytes, SHA-256 `ac8ecffe984168c4c6e040b7d5fa48d07247a8b09340212ad416fcf095d7cbf0`.
-- Unpacked: 30 files, 396,992 bytes, under one top folder `notivane-order-alerts/`.
-- Every file in `src/` is one of those 30 files, unchanged. Nothing was rewritten, added or removed.
-- The WordPress.org source repository does not exist yet. `https://plugins.svn.wordpress.org/notivane-order-alerts/` answers 404, and the WordPress.org plugins API answers "Plugin not found" for the slug, because 1.1.7 is still in review there; see [RELEASE_HISTORY.md](../RELEASE_HISTORY.md). So there is no `tags/1.1.7` to check out, and nothing on that side to compare this tree against. When the plugin is approved, that repository becomes the second source and the two should match.
+- Build: `notivane-order-alerts-1.1.10.zip`, the asset on [GitHub Release v1.1.10](../releases/README.md), 183,752 bytes, SHA-256 `d97f9156adfcc7d43b00ef9e352026861eced3c995c8f4a18ca23b239c01c062`.
+- Unpacked: 32 files, 647,128 bytes, under one top folder `notivane-order-alerts/`.
+- Every file in `src/` is one of those 32 files, unchanged. Nothing was rewritten, added or removed.
+- The WordPress.org source repository does not exist yet. `https://plugins.svn.wordpress.org/notivane-order-alerts/` answers 404, and the WordPress.org plugins API answers "Plugin not found" for the slug, because 1.1.10 is still in review there; see [RELEASE_HISTORY.md](../RELEASE_HISTORY.md). So there is no `tags/1.1.10` to check out, and nothing on that side to compare this tree against. When the plugin is approved, that repository becomes the second source and the two should match.
 
 A WordPress plugin ZIP ships its PHP source, so the published build is the code: this tree is not a reconstruction and not taken from a trunk.
 
@@ -17,8 +17,8 @@ A WordPress plugin ZIP ships its PHP source, so the published build is the code:
 src/
   notivane-order-alerts.php     the plugin header, the constants, the loader
   uninstall.php                 what is removed when the plugin is deleted
-  readme.txt                    the WordPress.org readme, Stable tag 1.1.7
-  includes/                     the fifteen classes of the plugin
+  readme.txt                    the WordPress.org readme, Stable tag 1.1.10
+  includes/                     the seventeen classes of the plugin
   includes/integrations/        the base adapter and the nine store adapters
   assets/css/admin.css          the admin stylesheet
   assets/js/admin.js            the admin script
@@ -28,7 +28,7 @@ src/
 
 | File | What it holds |
 |---|---|
-| `notivane-order-alerts.php` | The header, `W360N_VERSION` 1.1.7, `W360N_DB_VERSION` 1.1.0, the paths, and the requires that load the classes |
+| `notivane-order-alerts.php` | The header, `W360N_VERSION` 1.1.10, `W360N_DB_VERSION` 1.1.0, the paths, and the requires that load the classes |
 | `includes/class-w360n-settings.php` | The settings array, its defaults and its clamping: one option, `w360n_settings` |
 | `includes/class-w360n-api.php` | The HTTP client: base address, the Bearer header, the request envelope, redaction, the request counter |
 | `includes/class-w360n-guard.php` | The one-send-per-order-event claim, taken atomically on an option name |
@@ -44,6 +44,8 @@ src/
 | `includes/class-w360n-admin-reports.php` | The Reports tab, built from the log |
 | `includes/class-w360n-admin-subscription.php` | The Subscription tab: plan name, the four limits, live usage |
 | `includes/class-w360n-guide.php` | The text of the Guide tab |
+| `includes/class-w360n-media-url.php` | The address check made before a media address is used: every address it resolves to is judged, and the address that passed is pinned to the request |
+| `includes/class-w360n-queue.php` | The queue a queued send waits in, and how its health is read |
 | `includes/integrations/class-w360n-integration-base.php` | What every store adapter shares: detection, the enabled switch, `send()`, the value helpers |
 | `includes/integrations/class-w360n-integration-*.php` | One file per store: its hooks, its event keys, the read of its own order object |
 

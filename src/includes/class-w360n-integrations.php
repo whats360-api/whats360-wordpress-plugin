@@ -208,6 +208,162 @@ class W360N_Integrations {
 	}
 
 	/**
+	 * A webhook value as text, whatever shape it arrived in.
+	 *
+	 * Salla sends the event and the order id as plain values in some payloads and
+	 * as objects in others. Casting an object to a string wrote "Array" in the log
+	 * and raised a conversion warning, which is no use to anyone reading the row:
+	 * the readable field is taken when there is one, and an object with nothing
+	 * readable in it is marked as an array instead of pretending to be text.
+	 *
+	 * @param mixed $value Value from the webhook body.
+	 * @return string Readable text, or '' when there is nothing to read.
+	 */
+	private function readable( $value ) {
+		if ( is_scalar( $value ) ) {
+			return (string) $value;
+		}
+
+		if ( is_array( $value ) ) {
+			foreach ( array( 'name', 'slug', 'id', 'code', 'value' ) as $key ) {
+				if ( isset( $value[ $key ] ) && is_scalar( $value[ $key ] ) && '' !== trim( (string) $value[ $key ] ) ) {
+					return (string) $value[ $key ];
+				}
+			}
+
+			return '[' . implode( ',', array_map( 'strval', array_keys( $value ) ) ) . ']';
+		}
+
+		return '';
+	}
+
+	/**
+	 * The status a store sent, as text, whether it sent a word or an object.
+	 *
+	 * Salla sends order.status as an object ({"id":2,"name":"...","slug":"delivered"})
+	 * in some payloads and as a plain word in others. Reading scalars only made
+	 * every object-shaped status fall through as "no status", so each order event
+	 * was skipped as unknown and the customer got nothing. The slug is read first
+	 * because it is the English key the status map is written in; name, id, value
+	 * and code follow, and a status the map has no message for is still skipped.
+	 *
+	 * @param array $body  Webhook body.
+	 * @param array $paths Paths to try, in order.
+	 * @return string Lowercase status text, or '' when the body carries none.
+	 */
+	private function pick_status( array $body, array $paths ) {
+		foreach ( $paths as $path ) {
+			$value = $body;
+
+			foreach ( $path as $step ) {
+				if ( ! is_array( $value ) || ! isset( $value[ $step ] ) ) {
+					$value = null;
+					break;
+				}
+
+				$value = $value[ $step ];
+			}
+
+			if ( is_array( $value ) ) {
+				foreach ( array( 'slug', 'name', 'id', 'value', 'code' ) as $key ) {
+					if ( isset( $value[ $key ] ) && is_scalar( $value[ $key ] ) && '' !== trim( (string) $value[ $key ] ) ) {
+						return strtolower( trim( sanitize_text_field( (string) $value[ $key ] ) ) );
+					}
+				}
+
+				continue;
+			}
+
+			if ( is_scalar( $value ) && '' !== trim( (string) $value ) ) {
+				return strtolower( trim( sanitize_text_field( (string) $value ) ) );
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * A webhook total, with the currency the store sent next to it.
+	 *
+	 * Salla puts the currency beside the amount at amounts.total.currency, and Zid
+	 * sends one for the order. Neither is a WordPress store, so there is no shop
+	 * currency to fall back on: the amount used to arrive bare, and "250" tells the
+	 * customer nothing. The code is added only when the total is a plain number and
+	 * the code is three letters, so a total that already carries its currency is
+	 * left as it came.
+	 *
+	 * @param array $body  Decoded webhook body.
+	 * @param array $paths Paths to try for the amount.
+	 * @return string Total, with the currency code when the store sent one.
+	 */
+	private function total_with_currency( array $body, array $paths ) {
+		/*
+		 * The value is read as the store sent it, before anything turns it into
+		 * text: a store that writes "12.00" keeps its two decimals, and a store
+		 * that sends a number has none of its own, so the currency decides.
+		 */
+		$total = $this->pick_raw( $body, $paths );
+
+		if ( ! is_scalar( $total ) || '' === trim( (string) $total ) ) {
+			return '';
+		}
+
+		$currency = strtoupper(
+			$this->pick(
+				$body,
+				array(
+					array( 'data', 'order', 'amounts', 'total', 'currency' ),
+					array( 'data', 'order', 'currency' ),
+					array( 'data', 'order', 'currency_code' ),
+					array( 'data', 'currency' ),
+					array( 'currency' ),
+					array( 'currency_code' ),
+				)
+			)
+		);
+
+		/*
+		 * The code is not judged by its shape here: "sar" is a currency written in
+		 * lower case, and "SRA" is three capital letters that are not a currency at
+		 * all. money() decides, against the ISO 4217 table, and names what it cannot
+		 * use in the Log, so one rule covers every store.
+		 */
+		return W360N_Templates::money( $total, $currency, 'major' );
+	}
+
+	/**
+	 * The value at the first path that holds one, untouched.
+	 *
+	 * pick() turns a value into text for the fields that are words. A money
+	 * value needs its own type kept, because "12.00" and 12.00 are not the same
+	 * thing once one of them has been through a cast.
+	 *
+	 * @param array $body  Decoded webhook body.
+	 * @param array $paths Paths to try.
+	 * @return mixed
+	 */
+	private function pick_raw( array $body, array $paths ) {
+		foreach ( $paths as $path ) {
+			$value = $body;
+
+			foreach ( $path as $step ) {
+				if ( ! is_array( $value ) || ! isset( $value[ $step ] ) ) {
+					$value = null;
+					break;
+				}
+
+				$value = $value[ $step ];
+			}
+
+			if ( is_scalar( $value ) && '' !== trim( (string) $value ) ) {
+				return $value;
+			}
+		}
+
+		return '';
+	}
+
+	/**
 	 * Turn a store webhook into a message.
 	 *
 	 * @param string          $platform salla, zid or ecwid.
@@ -255,8 +411,14 @@ class W360N_Integrations {
 		$raw_event = '';
 
 		foreach ( array( 'event', 'eventType', 'event_type' ) as $key ) {
-			if ( isset( $body[ $key ] ) && '' !== trim( (string) $body[ $key ] ) ) {
-				$raw_event = (string) $body[ $key ];
+			if ( ! isset( $body[ $key ] ) ) {
+				continue;
+			}
+
+			$candidate = $this->readable( $body[ $key ] );
+
+			if ( '' !== trim( $candidate ) ) {
+				$raw_event = $candidate;
 				break;
 			}
 		}
@@ -296,16 +458,14 @@ class W360N_Integrations {
 		$canonical = isset( $map[ $event ] ) ? $map[ $event ] : '';
 
 		if ( '' === $canonical && in_array( $event, $status_events, true ) ) {
-			$status_text = strtolower(
-				$this->pick(
-					$body,
-					array(
-						array( 'data', 'order', 'status' ),
-						array( 'data', 'status' ),
-						array( 'data', 'order', 'payment_status' ),
-						array( 'data', 'payment_status' ),
-						array( 'status' ),
-					)
+			$status_text = $this->pick_status(
+				$body,
+				array(
+					array( 'data', 'order', 'status' ),
+					array( 'data', 'status' ),
+					array( 'data', 'order', 'payment_status' ),
+					array( 'data', 'payment_status' ),
+					array( 'status' ),
 				)
 			);
 
@@ -369,8 +529,14 @@ class W360N_Integrations {
 		$order_number = '';
 
 		foreach ( array( 'order_number', 'order_id', 'orderId' ) as $key ) {
-			if ( isset( $body[ $key ] ) && '' !== trim( (string) $body[ $key ] ) ) {
-				$order_number = sanitize_text_field( (string) $body[ $key ] );
+			if ( ! isset( $body[ $key ] ) ) {
+				continue;
+			}
+
+			$candidate = $this->readable( $body[ $key ] );
+
+			if ( '' !== trim( $candidate ) ) {
+				$order_number = sanitize_text_field( $candidate );
 				break;
 			}
 		}
@@ -395,8 +561,10 @@ class W360N_Integrations {
 					$value = $value[ $step ];
 				}
 
-				if ( null !== $value && '' !== trim( (string) $value ) ) {
-					$order_number = sanitize_text_field( (string) $value );
+				$candidate = null === $value ? '' : $this->readable( $value );
+
+				if ( '' !== trim( $candidate ) ) {
+					$order_number = sanitize_text_field( $candidate );
 					break;
 				}
 			}
@@ -410,26 +578,68 @@ class W360N_Integrations {
 		 * therefore walks the shapes the platforms actually send, top-level names
 		 * last.
 		 */
-		$data = array(
-			'{customer_name}'  => $this->pick(
+		/*
+		 * Salla sends the customer as first_name and last_name with no full
+		 * name anywhere, so a name read only from the single-value paths came
+		 * out empty on a real Salla webhook. The two halves are joined when no
+		 * path already holds a whole name.
+		 */
+		$customer_name = $this->pick(
+			$body,
+			array(
+				array( 'data', 'order', 'customer', 'full_name' ),
+				array( 'data', 'order', 'customer', 'name' ),
+				array( 'data', 'order', 'customer_name' ),
+				array( 'data', 'customer', 'full_name' ),
+				array( 'data', 'customer', 'name' ),
+				array( 'data', 'customer_name' ),
+				array( 'customer', 'full_name' ),
+				array( 'customer', 'name' ),
+				array( 'billing', 'name' ),
+				array( 'customer_name' ),
+			)
+		);
+
+		if ( '' === $customer_name ) {
+			$name_first = $this->pick(
 				$body,
 				array(
-					array( 'data', 'order', 'customer', 'full_name' ),
-					array( 'data', 'order', 'customer', 'name' ),
-					array( 'data', 'order', 'customer_name' ),
-					array( 'data', 'customer', 'full_name' ),
-					array( 'data', 'customer', 'name' ),
-					array( 'data', 'customer_name' ),
-					array( 'customer', 'full_name' ),
-					array( 'customer', 'name' ),
-					array( 'billing', 'name' ),
-					array( 'customer_name' ),
+					array( 'data', 'order', 'customer', 'first_name' ),
+					array( 'data', 'customer', 'first_name' ),
+					array( 'billing', 'first_name' ),
+					array( 'first_name' ),
 				)
-			),
-			'{order_number}'   => $order_number,
-			'{order_total}'    => $this->pick(
+			);
+			$name_last  = $this->pick(
 				$body,
 				array(
+					array( 'data', 'order', 'customer', 'last_name' ),
+					array( 'data', 'customer', 'last_name' ),
+					array( 'billing', 'last_name' ),
+					array( 'last_name' ),
+				)
+			);
+			$customer_name = trim( $name_first . ' ' . $name_last );
+		}
+
+		$data = array(
+			'{customer_name}'  => $customer_name,
+			'{order_number}'   => $order_number,
+			'{order_total}'    => $this->total_with_currency(
+				$body,
+				array(
+					/*
+					 * Salla sends the total as an object with no order level, at
+					 * data.amounts.total, and its own documentation shows
+					 * data.amounts.total.amount beside data.currency. Both shapes
+					 * are read, the order one first because it costs nothing to
+					 * try it, so a payload either way fills the placeholder.
+					 */
+					array( 'data', 'amounts', 'total', 'amount' ),
+					array( 'data', 'amounts', 'total', 'value' ),
+					array( 'data', 'order', 'amounts', 'total', 'amount' ),
+					array( 'data', 'order', 'amounts', 'total', 'value' ),
+					array( 'data', 'order', 'amounts', 'total' ),
 					array( 'data', 'order', 'total' ),
 					array( 'data', 'order', 'total_amount' ),
 					array( 'data', 'order', 'total_price' ),
@@ -442,8 +652,33 @@ class W360N_Integrations {
 					array( 'total' ),
 				)
 			),
-			'{order_status}'   => $this->pick( $body, array( array( 'data', 'order', 'status' ), array( 'status' ) ) ),
-			'{tracking_link}'  => esc_url_raw( $this->pick( $body, array( array( 'data', 'order', 'tracking_url' ), array( 'tracking_url' ), array( 'tracking_link' ) ) ) ),
+			'{order_status}'   => $this->pick(
+				$body,
+				array(
+					/*
+					 * Salla sends the status as an object with a slug and a name,
+					 * at data.status, the same shape pick_status() already reads
+					 * for the event name. The slug at that level is read here too.
+					 */
+					array( 'data', 'status', 'slug' ),
+					array( 'data', 'order', 'status', 'slug' ),
+					array( 'data', 'order', 'status', 'name' ),
+					array( 'data', 'order', 'status' ),
+					array( 'status', 'slug' ),
+					array( 'status', 'name' ),
+					array( 'status' ),
+				)
+			),
+			'{tracking_link}'  => esc_url_raw(
+				$this->pick(
+					$body,
+					array(
+						array( 'data', 'order', 'tracking_url' ),
+						array( 'tracking_url' ),
+						array( 'tracking_link' ),
+					)
+				)
+			),
 			'{customer_phone}' => $this->pick(
 				$body,
 				array(
@@ -574,10 +809,11 @@ class W360N_Integrations {
 			}
 		}
 
-		if ( '' === $order ) {
-			return false;
-		}
-
+		/*
+		 * A body with no order number still has to be caught when the provider
+		 * repeats it, so the key is built from the whole body as well and the
+		 * check is never skipped.
+		 */
 		$key = 'w360n_wh_seen_' . md5( $platform . '|' . $order . '|' . $raw );
 
 		if ( false !== get_transient( $key ) ) {

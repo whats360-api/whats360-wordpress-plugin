@@ -177,8 +177,33 @@ abstract class W360N_Integration_Base {
 	 * @param string $country Country of the order, used to complete a local phone number.
 	 * @return int Number of messages sent.
 	 */
-	protected function send( $event, array $data, $country = '' ) {
-		return W360N_Events::dispatch( $this->id, $event, $data, '', $country );
+	protected function send( $event, array $data, $country = '', $identity = '' ) {
+		return W360N_Events::dispatch( $this->id, $event, $data, '', $country, $identity );
+	}
+
+	/**
+	 * Whether an object really has a public method of that name.
+	 *
+	 * method_exists() is true for a private or protected method too, and calling
+	 * one of those is a fatal error. EDD_Payment keeps get_number() private, so
+	 * the check has to look at visibility, not only at the name.
+	 *
+	 * @param object $object Object to inspect.
+	 * @param string $name   Method name.
+	 * @return bool
+	 */
+	protected function has_public_method( $object, $name ) {
+		if ( ! is_object( $object ) || ! method_exists( $object, $name ) ) {
+			return false;
+		}
+
+		try {
+			$method = new ReflectionMethod( $object, $name );
+		} catch ( ReflectionException $e ) {
+			return false;
+		}
+
+		return $method->isPublic() && ! $method->isStatic();
 	}
 
 	/**
@@ -200,7 +225,7 @@ abstract class W360N_Integration_Base {
 					return $object->$key;
 				}
 
-				if ( method_exists( $object, 'getAttribute' ) ) {
+				if ( $this->has_public_method( $object, 'getAttribute' ) ) {
 					$value = $object->getAttribute( $key );
 					if ( null !== $value && '' !== $value ) {
 						return $value;
@@ -208,7 +233,7 @@ abstract class W360N_Integration_Base {
 				}
 
 				$getter = 'get_' . $key;
-				if ( method_exists( $object, $getter ) ) {
+				if ( $this->has_public_method( $object, $getter ) ) {
 					$value = call_user_func( array( $object, $getter ) );
 					if ( null !== $value && '' !== $value ) {
 						return $value;

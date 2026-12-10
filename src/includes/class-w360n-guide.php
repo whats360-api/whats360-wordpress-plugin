@@ -50,7 +50,7 @@ class W360N_Guide {
 			'title'  => __( 'Overview', 'notivane-order-alerts' ),
 			'blocks' => array(
 				array( 'p', __( 'Notivane Order Alerts connects your WordPress site to your own account on the notification service. It sends chat messages from a device you own when something happens on the site: a new order, a new post, a new comment, a new user, or anything your own code hands to the plugin.', 'notivane-order-alerts' ) ),
-				array( 'p', __( 'The plugin talks to one host only, the service API at https://ntv-api.notivane.workers.dev. It never talks to any other service, and it never sends anything anywhere until you save a token and choose a device.', 'notivane-order-alerts' ) ),
+				array( 'p', __( 'The plugin sends its messages to one host only, the API host documented in the readme, and it sends nothing anywhere until you save a token and choose a device. The one other address it opens is an attachment address you give a campaign: the plugin checks that address and downloads the file from it before the campaign is created, so that host sees a request from this site.', 'notivane-order-alerts' ) ),
 				array( 'h', __( 'What is in the plugin', 'notivane-order-alerts' ) ),
 				array(
 					'ul',
@@ -61,17 +61,17 @@ class W360N_Guide {
 						__( 'Campaigns: create a campaign, add recipients, start, pause, resume, stop, delete and read its status.', 'notivane-order-alerts' ),
 						__( 'Templates: one template per event, in English, Arabic and Hindi, with the placeholders and a preview.', 'notivane-order-alerts' ),
 						__( 'One tab per store integration, so you can switch each store on or off on its own.', 'notivane-order-alerts' ),
-						__( 'Reports: messages sent, failed and skipped, the success rate, and the split per device, per event and per campaign.', 'notivane-order-alerts' ),
+						__( 'Reports: messages sent, failed, unknown and skipped, the success rate, and the split per device, per event and per campaign.', 'notivane-order-alerts' ),
 						__( 'Log: every attempt and every skipped event, with the HTTP code and the full response.', 'notivane-order-alerts' ),
 						__( 'Subscription: the plan you are on, the four limits and the live usage against each.', 'notivane-order-alerts' ),
 					)
 				),
-				array( 'note', __( 'Nothing here uploads, downloads or changes anything on your account unless you press a button on a screen in this plugin.', 'notivane-order-alerts' ) ),
+				array( 'note', __( 'Nothing here uploads, downloads or changes anything on your account until you switch something on or press a button on a screen in this plugin. A switched-on event then sends on its own when that event happens on the site, and a campaign sends only after you start it.', 'notivane-order-alerts' ) ),
 			),
 		);
 
 		$sections['install'] = array(
-			'title'  => 'Installation',
+			'title'  => __( 'Installation', 'notivane-order-alerts' ),
 			'blocks' => array(
 				array(
 					'ul',
@@ -103,11 +103,11 @@ class W360N_Guide {
 							array( __( 'Send to', 'notivane-order-alerts' ), __( 'on or off', 'notivane-order-alerts' ), __( 'off', 'notivane-order-alerts' ), __( 'Off, an order message goes to the customer\'s phone number when the order has one. On, every event goes to the default recipients instead, for a shop that keeps all its notifications on its own numbers.', 'notivane-order-alerts' ) ),
 							array( __( 'Country code', 'notivane-order-alerts' ), __( 'text, digits', 'notivane-order-alerts' ), __( 'the store country', 'notivane-order-alerts' ), __( 'Added in front of a local phone number when the order does not say which country it is in, for example 20 for Egypt or 966 for Saudi Arabia. Type the digits only; the plus sign in front of the box is fixed. A number that already starts with + or 00 is used as it is.', 'notivane-order-alerts' ) ),
 							array( __( 'Orders without a customer phone', 'notivane-order-alerts' ), __( 'on or off', 'notivane-order-alerts' ), __( 'off', 'notivane-order-alerts' ), __( 'Off, an order with no customer phone number is sent to the default recipients. On, that message is skipped and the Log row says why.', 'notivane-order-alerts' ) ),
-							array( __( 'Deleting the plugin', 'notivane-order-alerts' ), __( 'on or off', 'notivane-order-alerts' ), __( 'off', 'notivane-order-alerts' ), __( 'Off, deleting or replacing the plugin keeps the settings, token, devices, templates and log, so a reinstall carries on where you left off. On, the plugin removes all of it from the database when it is deleted.', 'notivane-order-alerts' ) ),
+							array( __( 'Deleting the plugin', 'notivane-order-alerts' ), __( 'on or off', 'notivane-order-alerts' ), __( 'off', 'notivane-order-alerts' ), __( 'Off, deleting or replacing the plugin keeps every table, every option, the token, the devices, the templates and the log, so a reinstall carries on where you left off. On, the plugin removes all of it from the database when it is deleted. WordPress prints "(will also delete its data)" on its own delete screen in both cases, because it adds that sentence whenever a plugin has an uninstall file and never asks the plugin about this setting: with this option off that sentence is wrong for your store, and nothing is deleted.', 'notivane-order-alerts' ) ),
 							array( __( 'Message language', 'notivane-order-alerts' ), __( 'list', 'notivane-order-alerts' ), __( 'follow the site language', 'notivane-order-alerts' ), __( 'Which template language is sent: English, Arabic, Hindi, or the site language when it is one of those.', 'notivane-order-alerts' ) ),
-							array( __( 'Tries per message', 'notivane-order-alerts' ), __( 'number, 1 to 5', 'notivane-order-alerts' ), __( '3', 'notivane-order-alerts' ), __( 'How many times a message is retried when the network or the service fails. A message the service rejects is not retried.', 'notivane-order-alerts' ) ),
+							array( __( 'Tries per message', 'notivane-order-alerts' ), __( 'number, 1 to 5', 'notivane-order-alerts' ), __( '3', 'notivane-order-alerts' ), __( 'How many times a message is retried after a connection failure: no DNS answer, no connection, no TLS. A rate limit is retried separately, at most twice, with the wait the service asks for, and then logged as a final failure. A server error is tried once and then logged as unknown, and a request that timed out is not sent again, because the message may already have reached the customer.', 'notivane-order-alerts' ) ),
 							array( __( 'Keep log entries for', 'notivane-order-alerts' ), __( 'number, 1 to 365 days', 'notivane-order-alerts' ), __( '30', 'notivane-order-alerts' ), __( 'A daily task deletes log entries older than this. The same note is shown on the Log tab.', 'notivane-order-alerts' ) ),
-							array( __( 'Webhook key', 'notivane-order-alerts' ), __( 'text', 'notivane-order-alerts' ), __( 'empty', 'notivane-order-alerts' ), __( 'The shared secret Salla, Zid or Ecwid must send with their webhook, in the X-W360n-Key header or as ?key= on the address. Empty means the webhook endpoints stay closed: a request that arrives without the key is rejected with 401. Create one with the Generate a key button on the Connection tab, then paste the address shown on the webhook tab; generating a new key replaces the old one, so the address has to be updated in the platform too.', 'notivane-order-alerts' ) ),
+							array( __( 'Webhook key', 'notivane-order-alerts' ), __( 'text', 'notivane-order-alerts' ), __( 'empty', 'notivane-order-alerts' ), __( 'The shared secret Salla, Zid or Ecwid must send with their webhook, in the X-W360n-Key header or as ?key= on the address. Empty means the webhook endpoints stay closed: a request that arrives without the key is rejected with 401. Create one with the Generate a key button on the Connection tab, then paste the address shown on the webhook tab and send the key in the X-W360n-Key header (add ?key= to the address only when the platform cannot send a header); generating a new key replaces the old one, so the address has to be updated in the platform too.', 'notivane-order-alerts' ) ),
 							array( __( 'Sandbox mode', 'notivane-order-alerts' ), __( 'on or off', 'notivane-order-alerts' ), __( 'off', 'notivane-order-alerts' ), __( 'Adds sandbox=true to every request, so the service answers without sending. A banner stays visible on every plugin screen while it is on.', 'notivane-order-alerts' ) ),
 							array( __( 'Support number', 'notivane-order-alerts' ), __( 'text', 'notivane-order-alerts' ), __( '201030741766', 'notivane-order-alerts' ), __( 'The number the Contact support button opens, with the site name, site address, plugin version and current page already written into the message.', 'notivane-order-alerts' ) ),
 						),
@@ -153,14 +153,16 @@ class W360N_Guide {
 						'head' => array( __( 'Type', 'notivane-order-alerts' ), __( 'Fields', 'notivane-order-alerts' ), __( 'Notes', 'notivane-order-alerts' ) ),
 						'rows' => array(
 							array( __( 'Text', 'notivane-order-alerts' ), __( 'device, recipient, message', 'notivane-order-alerts' ), __( 'The message is required.', 'notivane-order-alerts' ) ),
-							array( __( 'Image', 'notivane-order-alerts' ), __( 'device, recipient, image URL, caption', 'notivane-order-alerts' ), __( 'The image URL must be a public https address.', 'notivane-order-alerts' ) ),
-							array( __( 'Video', 'notivane-order-alerts' ), __( 'device, recipient, video URL, caption', 'notivane-order-alerts' ), __( 'The video URL must be a public https address.', 'notivane-order-alerts' ) ),
-							array( __( 'Audio', 'notivane-order-alerts' ), __( 'device, recipient, audio URL', 'notivane-order-alerts' ), __( 'The audio URL must be a public https address.', 'notivane-order-alerts' ) ),
-							array( __( 'Document', 'notivane-order-alerts' ), __( 'device, recipient, document URL, caption', 'notivane-order-alerts' ), __( 'The document URL must be a public https address.', 'notivane-order-alerts' ) ),
+							array( __( 'Image', 'notivane-order-alerts' ), __( 'device, recipient, image URL, caption', 'notivane-order-alerts' ), __( 'The image URL is checked before the message goes out: it must be a public http or https address that answers, and it must not point at this machine or at a private network.', 'notivane-order-alerts' ) ),
+							array( __( 'Video', 'notivane-order-alerts' ), __( 'device, recipient, video URL, caption', 'notivane-order-alerts' ), __( 'The video URL is checked before the message goes out: it must be a public http or https address that answers, and it must not point at this machine or at a private network.', 'notivane-order-alerts' ) ),
+							array( __( 'Audio', 'notivane-order-alerts' ), __( 'device, recipient, audio URL', 'notivane-order-alerts' ), __( 'The audio URL is checked before the message goes out: it must be a public http or https address that answers, and it must not point at this machine or at a private network.', 'notivane-order-alerts' ) ),
+							array( __( 'Document', 'notivane-order-alerts' ), __( 'device, recipient, document URL, caption', 'notivane-order-alerts' ), __( 'The document URL is checked before the message goes out: it must be a public http or https address that answers, and it must not point at this machine or at a private network.', 'notivane-order-alerts' ) ),
 						),
 					)
 				),
+				array( 'note', __( 'A media address is refused when the address that was checked cannot be the address that is opened: a site that sends its requests through a proxy, or a server without the curl extension or without CURLOPT_RESOLVE. The reason is on the screen and the Log row carries w360n_media_proxy, so the message names the proxy or the missing extension rather than the link.', 'notivane-order-alerts' ) ),
 				array( 'p', __( 'A recipient is a phone number. A full international number, with + or 00 in front, is used as it is. A local number such as 01012345678 gets the country code added: the country on the order first, then the Country code setting on the Connection tab. The plugin turns the number into the address the service expects and adds the protocol suffix for you.', 'notivane-order-alerts' ) ),
+				array( 'p', __( 'A second press of the same send button inside a minute is refused, with the reason on the screen and a line in the Log, so a double click sends one message and not two.', 'notivane-order-alerts' ) ),
 				array( 'note', __( 'Every send shows a Response block with the HTTP code, the success flag, the message and every field the service returned, and an Errors block with the code, the error string, what it means and what to do when something went wrong.', 'notivane-order-alerts' ) ),
 			),
 		);
@@ -176,7 +178,7 @@ class W360N_Guide {
 						'head' => array( __( 'Field', 'notivane-order-alerts' ), __( 'Type', 'notivane-order-alerts' ), __( 'Range or default', 'notivane-order-alerts' ), __( 'What it does', 'notivane-order-alerts' ) ),
 						'rows' => array(
 							array( 'name', __( 'text, required', 'notivane-order-alerts' ), __( 'no default', 'notivane-order-alerts' ), __( 'The campaign name, for you.', 'notivane-order-alerts' ) ),
-							array( 'message_content', __( 'text, required', 'notivane-order-alerts' ), __( 'no default', 'notivane-order-alerts' ), __( 'The message every recipient receives.', 'notivane-order-alerts' ) ),
+							array( 'message_content', __( 'text, required', 'notivane-order-alerts' ), __( 'up to 4,096 characters', 'notivane-order-alerts' ), __( 'The message every recipient receives. It carries the same ceiling as a template: a longer message is refused when the campaign is created, with the reason on the screen and a line in the Log, instead of being stored and sent.', 'notivane-order-alerts' ) ),
 							array( 'daily_limit', __( 'number', 'notivane-order-alerts' ), __( 'maximum 1000, default 500', 'notivane-order-alerts' ), __( 'How many messages may go out per day.', 'notivane-order-alerts' ) ),
 							array( 'min_delay_ms', __( 'number', 'notivane-order-alerts' ), __( 'default 3000', 'notivane-order-alerts' ), __( 'The shortest pause between two messages, in milliseconds.', 'notivane-order-alerts' ) ),
 							array( 'max_delay_ms', __( 'number', 'notivane-order-alerts' ), __( 'default 7000', 'notivane-order-alerts' ), __( 'The longest pause between two messages, in milliseconds.', 'notivane-order-alerts' ) ),
@@ -189,6 +191,7 @@ class W360N_Guide {
 						),
 					)
 				),
+				array( 'note', __( 'A campaign is refused when it is created, with the reason on the screen and a line in the Log, in four cases: the shortest delay is longer than the longest, the shortest pause between batches is longer than the longest, a sending hour is outside 0 to 23, or the start hour equals the end hour. The delays are a straight range and are never wrapped. The sending window itself is circular: 20 to 6 is a night window that runs past midnight and is accepted. The message is measured again once the plugin fills its own variables: if the finished text is longer than 4,096 characters, that message is not sent and the Log gets one line with its real length and the limit. A campaign message is different: {{name}} and {{phone}} are filled by the service for each recipient, so its finished length cannot be measured here.', 'notivane-order-alerts' ) ),
 				array( 'h', __( 'Recipients', 'notivane-order-alerts' ) ),
 				array( 'p', __( 'One recipient per line as phone or phone,name. A phone number alone is enough. Recipients are added to an existing campaign, so create the campaign first and then paste the list.', 'notivane-order-alerts' ) ),
 				array( 'h', __( 'Actions', 'notivane-order-alerts' ) ),
@@ -220,8 +223,9 @@ class W360N_Guide {
 				array( 'p', __( 'A placeholder the store does not provide is removed from the message instead of being printed as braces, so a customer never sees {tracking_link} in a message.', 'notivane-order-alerts' ) ),
 				array( 'h', __( 'Store events and the customer number', 'notivane-order-alerts' ) ),
 				array( 'p', __( 'A store event goes to the customer\'s phone number when the order has one, so an order update reaches the buyer. When the order has no customer number, the message goes to the default recipients and the Log row says so. The Send to switch on the Connection tab sends every event to the default recipients instead. An event that has already gone out for an order is not sent again when that order moves back and forth between statuses.', 'notivane-order-alerts' ) ),
-				array( 'h', __( 'Order shipped', 'notivane-order-alerts' ) ),
-				array( 'p', __( 'WooCommerce has no shipped status of its own, so the WooCommerce tab has a Shipped status list: pick the status your store uses and Order shipped fires when an order moves to it. The status is stored by its key, so translating its label does not break it. Order shipped fires only when an order reaches the status picked in that list. With no shipped status on the store the event stays quiet and sends nothing rather than a wrong message.', 'notivane-order-alerts' ) ),
+				array( 'h', __( 'Order placed for an order created by hand', 'notivane-order-alerts' ) ),
+				array( 'p', __( 'Order placed also fires for an order that was created outside the checkout: one typed into the WooCommerce admin, or one imported through the REST API. A shop that takes orders on the phone or on WhatsApp records them in the admin, and the customer now gets the same confirmation a checkout sends. A checkout order is not announced twice, and an order that is created and set to Processing in the same request sends one message, not two.', 'notivane-order-alerts' ) ),
+				array( 'h', __( 'Order shipped', 'notivane-order-alerts' ) ),				array( 'p', __( 'WooCommerce has no shipped status of its own, so the WooCommerce tab has a Shipped status list: pick the status your store uses and Order shipped fires when an order moves to it. The status is stored by its key, so translating its label does not break it. Order shipped fires only when an order reaches the status picked in that list. With no shipped status on the store the event stays quiet and sends nothing rather than a wrong message.', 'notivane-order-alerts' ) ),
 				array( 'h', __( 'The generic hook', 'notivane-order-alerts' ) ),
 				array( 'code', "do_action( 'w360n_send', 'Your message text', '201030741766' );" ),
 				array( 'code', "do_action( 'w360n_notify', array(\n    'message'    => 'Order {order_number} is ready.',\n    'recipients' => '201030741766',\n    'data'       => array( '{order_number}' => '1042' ),\n) );" ),
@@ -240,8 +244,8 @@ class W360N_Guide {
 						'rows' => array(
 							array( 'WooCommerce', __( 'The order status hooks the plugin fires.', 'notivane-order-alerts' ), __( 'Order placed, processing, shipped, completed, cancelled, refunded, payment failed.', 'notivane-order-alerts' ) ),
 							array( 'Easy Digital Downloads', __( 'The purchase hooks the plugin fires.', 'notivane-order-alerts' ), __( 'Purchase complete, revoked, refunded, failed.', 'notivane-order-alerts' ) ),
-							array( 'SureCart', __( 'The purchase hooks the plugin fires.', 'notivane-order-alerts' ), __( 'Purchase created, invoked, revoked.', 'notivane-order-alerts' ) ),
-							array( 'FluentCart', __( 'The order hooks the plugin fires.', 'notivane-order-alerts' ), __( 'Order paid, placed offline, shipment created, cancelled, refunded.', 'notivane-order-alerts' ) ),
+							array( 'SureCart', __( 'The purchase hooks the plugin fires.', 'notivane-order-alerts' ), __( 'Purchase created, order paid, purchase revoked.', 'notivane-order-alerts' ) ),
+							array( 'FluentCart', __( 'The order hooks the plugin fires.', 'notivane-order-alerts' ), __( 'Order paid, order placed offline, order shipped, order cancelled, order refunded.', 'notivane-order-alerts' ) ),
 							array( 'Ecwid by Lightspeed', __( 'The webhook endpoint on this site.', 'notivane-order-alerts' ), __( 'Order placed, shipped, delivered, cancelled, refunded.', 'notivane-order-alerts' ) ),
 							array( 'MemberPress', __( 'The membership hooks the plugin fires.', 'notivane-order-alerts' ), __( 'Membership created, stopped, payment completed.', 'notivane-order-alerts' ) ),
 							array( 'WP Simple Pay', __( 'The payment hooks the plugin fires.', 'notivane-order-alerts' ), __( 'Payment completed, payment failed.', 'notivane-order-alerts' ) ),
@@ -259,7 +263,7 @@ class W360N_Guide {
 		$sections['reports'] = array(
 			'title'  => __( 'Reports', 'notivane-order-alerts' ),
 			'blocks' => array(
-				array( 'p', __( 'The Reports tab is built from this site\'s own log, because the service has no statistics endpoint. It shows messages sent, failed and skipped, the success rate, and the same numbers split per device, per event and per campaign.', 'notivane-order-alerts' ) ),
+				array( 'p', __( 'The Reports tab is built from this site\'s own log, because the service has no statistics endpoint. It shows messages sent, failed, unknown and skipped, the success rate, and the same numbers split per device, per event and per campaign.', 'notivane-order-alerts' ) ),
 				array( 'p', __( 'Choose today, the last 7 days, the last 30 days, or a custom range with a start and an end date. The success rate is sent divided by all recorded rows, so skipped events lower it, which is the honest reading: a skipped order alert is a message the customer did not get.', 'notivane-order-alerts' ) ),
 				array( 'note', __( 'The numbers only cover what this site sent. Messages sent from the service dashboard or from another site are not in this log.', 'notivane-order-alerts' ) ),
 			),
@@ -269,7 +273,11 @@ class W360N_Guide {
 			'title'  => __( 'Log', 'notivane-order-alerts' ),
 			'blocks' => array(
 				array( 'p', __( 'Every attempt is one row: when, the integration, the event, the recipient, the device, the status, the number of tries, the message, the HTTP code and the response. A skipped event is a row too, with the reason in place of the response.', 'notivane-order-alerts' ) ),
+				array( 'h', __( 'Sent, failed and unknown', 'notivane-order-alerts' ) ),
+				array( 'p', __( 'A row is sent when the service confirmed the message. It is failed when nothing reached the recipient and the service said so: a refusal such as a wrong token, or a request that never left the site. It is unknown when the request may have arrived and the service did not confirm it, which is a server error (500, 502, 503, 504) or a timeout. An unknown row is not a failure: the message may be in the customer\'s chat already, so the plugin never sends it again on its own and the row says to check the conversation before sending by hand. That is what keeps a customer from receiving the same alert twice.', 'notivane-order-alerts' ) ),
 				array( 'p', __( 'The token never reaches the log. Every message, response and request address is passed through the redaction step before it is written, and again before it is shown.', 'notivane-order-alerts' ) ),
+				array( 'h', __( 'An amount the plugin could not read', 'notivane-order-alerts' ) ),
+				array( 'p', __( 'An order total is written into the message as the store sent it, and the Log gets one line naming it, in three cases: the value is a number whose separators do not form a thousands group and do not match the decimals of its currency, such as 12,5 in a currency written with two; the amount arrived with no currency code at all; the code is not an ISO 4217 currency code. Nothing is divided and no currency is invented in any of them, and a display string such as $25.00 is not a number at all, so it is written as it came with no line.', 'notivane-order-alerts' ) ),
 				array( 'h', __( 'Retention', 'notivane-order-alerts' ) ),
 				array( 'p', __( 'Entries older than the retention period are deleted by a daily task. The period is set on the Connection tab, between 1 and 365 days, and the Log tab states the current one. Deactivating the plugin removes the task and keeps the rows. Uninstalling removes the settings and the rows only when the box that deletes the plugin data is ticked on the Connection tab; with that box unticked the rows stay, so a shop can reinstall and keep its history.', 'notivane-order-alerts' ) ),
 			),
@@ -280,7 +288,7 @@ class W360N_Guide {
 			'blocks' => array(
 				array( 'pay', '' ),
 				array( 'p', __( 'Payment methods: the service accepts Visa, MasterCard, Vodafone Cash, InstaPay and e-wallets.', 'notivane-order-alerts' ) ),
-				array( 'p', __( 'The Subscription tab holds the plan name you are on, as you type it, and the four limits of that plan. The limits are settings, not fixed numbers, because the service changes its plans. Change them here when your plan changes and the usage bars follow.', 'notivane-order-alerts' ) ),
+				array( 'p', __( 'The Subscription tab holds the plan name you are on, as you type it, and the four limits of that plan. The limits are settings, not fixed numbers, because the service changes its plans. Change them here when your plan changes and the usage bars follow. Each limit has a floor and a ceiling: a number outside that range is stored as the nearest end of it, so a mistyped digit cannot become a limit nothing reaches.', 'notivane-order-alerts' ) ),
 				array(
 					'table',
 					array(
@@ -300,7 +308,7 @@ class W360N_Guide {
 		$sections['api'] = array(
 			'title'  => __( 'API reference', 'notivane-order-alerts' ),
 			'blocks' => array(
-				array( 'p', __( 'Every request is a POST to https://ntv-api.notivane.workers.dev/api/v1/ with the account token in an Authorization: Bearer header and a JSON body of the shape {"params":{...},"body":{...},"method":"GET"}. The service relay unwraps that envelope into the call the origin expects, so the token, the recipient number and the message text never travel in a URL. The tables below list the logical method and the parameters that go inside the envelope. Adding sandbox=true to the parameters tests a call without sending anything.', 'notivane-order-alerts' ) ),
+				array( 'p', __( 'Every request is a POST to the API host of this plugin under /api/v1/, with the account token in an Authorization: Bearer header and a JSON body of the shape {"params":{...},"body":{...},"method":"GET"}. The service relay unwraps that envelope into the call the origin expects, so the token, the recipient number and the message text never travel in a URL. The tables below list the logical method and the parameters that go inside the envelope. Adding sandbox=true to the parameters tests a call without sending anything.', 'notivane-order-alerts' ) ),
 				array( 'h', __( 'Sending', 'notivane-order-alerts' ) ),
 				array(
 					'table',
@@ -368,7 +376,7 @@ class W360N_Guide {
 							array( '403', __( 'A plan limit was reached.', 'notivane-order-alerts' ), __( 'Compare the usage on the Subscription tab with the limits.', 'notivane-order-alerts' ) ),
 							array( '404', __( 'The device was not found.', 'notivane-order-alerts' ), __( 'Refresh the device list and choose the device again.', 'notivane-order-alerts' ) ),
 							array( '463', __( 'The recipient has not opened a chat with this device.', 'notivane-order-alerts' ), __( 'Send one message from the device phone to that number first, then send again.', 'notivane-order-alerts' ) ),
-							array( '500', __( 'The service had an internal error.', 'notivane-order-alerts' ), __( 'Try again in a few minutes; the plugin already retries.', 'notivane-order-alerts' ) ),
+							array( '500, 502, 503, 504', __( 'The service had an internal error, or did not answer before the request timed out. The message may already have arrived.', 'notivane-order-alerts' ), __( 'Check the conversation on the service before sending again. The row is logged as unknown and is not sent again automatically.', 'notivane-order-alerts' ) ),
 						),
 					)
 				),
@@ -415,7 +423,7 @@ class W360N_Guide {
 					)
 				),
 				array( 'h', __( 'What leaves the site', 'notivane-order-alerts' ) ),
-				array( 'p', __( 'When a message is sent, the recipient number, the message text and the device id go to the service API. The same details are stored in this site\'s own log table so you can see what was sent. Nothing else leaves the site.', 'notivane-order-alerts' ) ),
+				array( 'p', __( 'When a message is sent, the recipient number, the message text, the device id and, for a media message, the address of the file go to the service API. The same details are stored in this site\'s own log table so you can see what was sent. When you give a campaign an attachment address, the plugin asks that address for the file before the campaign is created, so that host sees a request from this site. Apart from the service API and an attachment address you give a campaign, nothing leaves the site.', 'notivane-order-alerts' ) ),
 			),
 		);
 
@@ -603,6 +611,7 @@ class W360N_Guide {
 				array(
 					__( 'This plugin connects your WordPress site to an external messaging service and asks that service to deliver chat messages to the phone numbers you choose. The plugin does not deliver messages itself.', 'notivane-order-alerts' ),
 					__( 'You need an account with the messaging service and an API token from it. The service is separate from this plugin and has its own terms, privacy policy and prices.', 'notivane-order-alerts' ),
+					__( 'Whats360 is the provider of that messaging service, and using the service through this plugin is governed by Whats360 own published policies: the terms of service and the privacy policy, both published on the service site and linked at the bottom of this page.', 'notivane-order-alerts' ),
 				),
 			),
 			array(
@@ -665,7 +674,13 @@ class W360N_Guide {
 		printf(
 			'<p class="description">%1$s <a href="%2$s" target="_blank" rel="noopener noreferrer">%2$s</a></p>',
 			esc_html__( 'Full terms:', 'notivane-order-alerts' ),
-			esc_url( 'https://affiegy.com/whats360-terms/' )
+			esc_url( 'https://affiegy.com/whats360-plugins/policies/' )
+		);
+
+		printf(
+			'<p class="description">%1$s <a href="%2$s" target="_blank" rel="noopener noreferrer">%2$s</a></p>',
+			esc_html__( 'Privacy policy:', 'notivane-order-alerts' ),
+			esc_url( 'https://whats360.live/privacy' )
 		);
 	}
 }

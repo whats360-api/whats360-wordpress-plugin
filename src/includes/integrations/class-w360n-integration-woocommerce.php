@@ -53,6 +53,19 @@ class W360N_Integration_WooCommerce extends W360N_Integration_Base {
 	protected $detect_callbacks = array( 'W360N_Integration_WooCommerce::detect' );
 
 	/**
+	 * Orders this request already announced as placed, keyed by order id.
+	 *
+	 * An order typed into the admin is usually created and given its status in
+	 * the same request, so Order placed and Order processing would both go out,
+	 * back to back, for one order. The status event is skipped for an order this
+	 * request has just announced. A checkout order is not affected: it keeps the
+	 * two separate moments it always had.
+	 *
+	 * @var array
+	 */
+	private static $announced = array();
+
+	/**
 	 * Detection helper.
 	 *
 	 * @return bool
@@ -84,14 +97,20 @@ class W360N_Integration_WooCommerce extends W360N_Integration_Base {
 	 * @return void
 	 */
 	public function register() {
+		add_action( 'woocommerce_new_order', array( $this, 'on_new_order' ), 10, 2 );
 		add_action( 'woocommerce_checkout_order_processed', array( $this, 'on_placed' ), 10, 1 );
 		add_action( 'woocommerce_store_api_checkout_order_processed', array( $this, 'on_placed' ), 10, 1 );
 		add_action( 'woocommerce_order_status_processing', array( $this, 'on_processing' ), 10, 1 );
-		$shipped = self::shipped_status();
 
-		if ( '' !== $shipped && 'shipped' !== $shipped ) {
-			add_action( 'woocommerce_order_status_' . $shipped, array( $this, 'on_shipped' ), 10, 1 );
-		}
+		/*
+		 * The shipped status is read on init, not here. register() runs on
+		 * plugins_loaded, and reading the settings builds the default templates,
+		 * which are translated, while the suggested status asks WooCommerce for
+		 * its status list, which translates WooCommerce's own strings. A
+		 * translation call before init makes WordPress report "Translation
+		 * loading for the ... domain was triggered too early" for both domains.
+		 */
+		add_action( 'init', array( $this, 'register_shipped_status' ) );
 
 		add_action( 'woocommerce_order_status_shipped', array( $this, 'on_shipped' ), 10, 1 );
 		add_action( 'woocommerce_order_status_completed', array( $this, 'on_delivered' ), 10, 1 );
@@ -101,12 +120,110 @@ class W360N_Integration_WooCommerce extends W360N_Integration_Base {
 	}
 
 	/**
+	 * Hook the status the shop chose as its shipped status.
+	 *
+	 * Registered on init so the settings and the WooCommerce status list are read
+	 * after translations are loaded.
+	 *
+	 * @return void
+	 */
+	public function register_shipped_status() {
+		$shipped = self::shipped_status();
+
+		if ( '' !== $shipped && 'shipped' !== $shipped ) {
+			add_action( 'woocommerce_order_status_' . $shipped, array( $this, 'on_shipped' ), 10, 1 );
+		}
+	}
+
+	/**
+	 * Order created somewhere other than a checkout.
+	 *
+	 * A shop that takes orders on the phone or on WhatsApp records them in the
+	 * admin, and an import creates them through the REST API. Neither goes
+	 * through the checkout, so neither raised the hook Order placed hung on and
+	 * the customer never got the confirmation. This closes that gap.
+	 *
+	 * A checkout order is skipped here on purpose: the classic checkout and the
+	 * block checkout each already fire their own hook for Order placed, and one
+	 * order must not be announced twice.
+	 *
+	 * @param int           $order_id Order id.
+	 * @param WC_Order|null $order    Order WooCommerce passed with the hook.
+	 * @return void
+	 */
+	public function on_new_order( $order_id, $order = null ) {
+		if ( ! $order instanceof WC_Order ) {
+			if ( ! function_exists( 'wc_get_order' ) ) {
+				return;
+			}
+
+			$order = wc_get_order( $order_id );
+		}
+
+		if ( ! $order instanceof WC_Order ) {
+			return;
+		}
+
+		if ( ! self::created_outside_checkout( $order ) ) {
+			return;
+		}
+
+		// An order created in the admin or by an import is still empty when this hook runs: no items, no total, no name. A confirmation with a zero total is worse than none, so it is skipped, and the status event that follows is sent as usual.
+		if ( 0 === count( $order->get_items() ) && 0 === count( $order->get_items( 'fee' ) ) && (float) $order->get_total() <= 0 ) {
+			return;
+		}
+
+		$this->fire( 'order_placed', $order_id, $order );
+
+		/*
+		 * Only an order that was actually announced is remembered. When Order
+		 * placed is switched off, or nothing could be sent, the status event that
+		 * follows must still go out on its own.
+		 */
+		$result = W360N_Events::last_result();
+
+		if ( (int) $result['queued'] > 0 || (int) $result['sent'] > 0 ) {
+			self::$announced[ (int) $order_id ] = true;
+		}
+	}
+
+	/**
+	 * Whether an order was created somewhere other than a checkout.
+	 *
+	 * WooCommerce records how each order was created: `checkout` for the classic
+	 * checkout, `store-api` for the block checkout and `rest-api` for the REST
+	 * API. An order typed into the admin carries nothing. Only the first two are
+	 * already announced by the checkout hooks.
+	 *
+	 * @param WC_Order $order Order.
+	 * @return bool
+	 */
+	public static function created_outside_checkout( $order ) {
+		if ( ! is_object( $order ) || ! method_exists( $order, 'get_created_via' ) ) {
+			return false;
+		}
+
+		return ! in_array( (string) $order->get_created_via(), array( 'checkout', 'store-api' ), true );
+	}
+
+	/**
 	 * Order placed.
 	 *
-	 * @param int $order_id Order id.
+	 * The block checkout hook passes the order itself, the classic checkout hook
+	 * passes its id. Both are accepted here: an id is not the only shape this
+	 * hook arrives in, and reading an order object as an id used to load the
+	 * wrong order.
+	 *
+	 * @param int|WC_Order $order_id Order id, or the order.
 	 * @return void
 	 */
 	public function on_placed( $order_id ) {
+		if ( $order_id instanceof WC_Order ) {
+			$this->fire( 'order_placed', (int) $order_id->get_id(), $order_id );
+
+			return;
+		}
+
 		$this->fire( 'order_placed', $order_id );
 	}
 
@@ -117,6 +234,18 @@ class W360N_Integration_WooCommerce extends W360N_Integration_Base {
 	 * @return void
 	 */
 	public function on_processing( $order_id ) {
+		/*
+		 * The order was created in this same request and Order placed has just
+		 * gone out for it: a second message about the same order, a moment later,
+		 * is noise, not news. Only an order the creation hook announced is in the
+		 * list, so a checkout order and a later status change are untouched.
+		 */
+		if ( isset( self::$announced[ (int) $order_id ] ) ) {
+			unset( self::$announced[ (int) $order_id ] );
+
+			return;
+		}
+
 		$this->fire( 'order_processing', $order_id );
 	}
 
@@ -231,16 +360,24 @@ class W360N_Integration_WooCommerce extends W360N_Integration_Base {
 	/**
 	 * Send one event for one order.
 	 *
-	 * @param string $event    Event key.
-	 * @param int    $order_id Order id.
+	 * @param string        $event    Event key.
+	 * @param int           $order_id Order id.
+	 * @param WC_Order|null $order    Order already read by the caller, when it has
+	 *                                one. An order that was just created is read
+	 *                                from the object it was created as, because a
+	 *                                second read can come back before the order is
+	 *                                fully written.
 	 * @return void
 	 */
-	private function fire( $event, $order_id ) {
-		if ( ! function_exists( 'wc_get_order' ) ) {
-			return;
+	private function fire( $event, $order_id, $order = null ) {
+		if ( ! $order instanceof WC_Order ) {
+			if ( ! function_exists( 'wc_get_order' ) ) {
+				return;
+			}
+
+			$order = wc_get_order( $order_id );
 		}
 
-		$order = wc_get_order( $order_id );
 		if ( ! $order ) {
 			return;
 		}
@@ -260,7 +397,7 @@ class W360N_Integration_WooCommerce extends W360N_Integration_Base {
 			array(
 				'{customer_name}'  => $this->text( $name ),
 				'{order_number}'   => $this->text( $order->get_order_number() ),
-				'{order_total}'    => $this->text( html_entity_decode( wp_strip_all_tags( $order->get_formatted_order_total() ), ENT_QUOTES, 'UTF-8' ) ),
+				'{order_total}'    => W360N_Templates::money( $order->get_total(), $order->get_currency(), 'major' ),
 				'{order_status}'   => $this->text( $order->get_status() ),
 				'{tracking_link}'  => $this->tracking_link( $order ),
 				'{customer_phone}' => $this->text( $order->get_billing_phone() ),

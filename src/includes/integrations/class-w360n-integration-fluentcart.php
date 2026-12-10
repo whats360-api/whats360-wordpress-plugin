@@ -155,12 +155,32 @@ class W360N_Integration_FluentCart extends W360N_Integration_Base {
 
 		$country = (string) $this->attr( $order, array( 'billing_country', 'country' ) );
 
+		$raw_total = $this->attr( $order, array( 'total_amount', 'total' ) );
+		$currency  = strtoupper( (string) $this->attr( $order, array( 'currency' ) ) );
+		$total     = '';
+
+		/*
+		 * The unit is read from the value itself by the formatter, which is the
+		 * one place that rule lives: an integer is the smallest unit and is
+		 * divided, a separator with the currency's digit count is major units
+		 * and is not divided, and a group of three is a thousands separator.
+		 * What the formatter cannot read comes back in three shapes, not one:
+		 * text that is not a number at all is written as it came, with no code
+		 * beside it and no Log line; a number whose separators cannot be read is
+		 * written as it came with the code beside it and one Log line; a missing
+		 * or non-ISO currency is written as it came with the code the store sent
+		 * beside it and one Log line.
+		 */
+		if ( is_scalar( $raw_total ) ) {
+			$total = W360N_Templates::money_from_value( $raw_total, $currency );
+		}
+
 		$this->send(
 			$event,
 			array(
 				'{customer_name}'  => $this->text( $name ),
 				'{order_number}'   => $this->text( $this->attr( $order, array( 'invoice_no', 'id' ) ) ),
-				'{order_total}'    => $this->text( $this->attr( $order, array( 'total', 'total_amount' ) ) ),
+				'{order_total}'    => $this->text( $total ),
 				'{order_status}'   => $this->text( $this->attr( $order, array( 'status' ) ) ),
 				'{tracking_link}'  => '',
 				'{customer_phone}' => $this->text( $this->attr( $customer, array( 'phone' ) ) ),

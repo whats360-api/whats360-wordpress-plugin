@@ -130,6 +130,16 @@ class W360N_Integration_EDD extends W360N_Integration_Base {
 			return;
 		}
 
+		// EDD_Payment keeps its number, total and status behind __get() and a
+		// private getter, so they are read here by name, not through attr().
+		$number = function_exists( 'edd_get_payment_number' ) ? (string) edd_get_payment_number( $payment_id ) : '';
+		$number = '' !== $number ? $number : (string) $payment_id;
+		$total  = isset( $payment->total ) ? $payment->total : '';
+		$status = isset( $payment->status ) ? (string) $payment->status : '';
+
+		$currency = function_exists( 'edd_get_currency' ) ? (string) edd_get_currency() : '';
+		$total    = W360N_Templates::money( $total, $currency, 'major' );
+
 		$name    = trim( $this->attr( $payment, array( 'first_name' ) ) . ' ' . $this->attr( $payment, array( 'last_name' ) ) );
 		$address = $this->attr( $payment, array( 'address' ) );
 		$country = is_array( $address ) && isset( $address['country'] ) ? (string) $address['country'] : '';
@@ -138,9 +148,9 @@ class W360N_Integration_EDD extends W360N_Integration_Base {
 			$event,
 			array(
 				'{customer_name}'  => $this->text( $name ),
-				'{order_number}'   => $this->text( $this->attr( $payment, array( 'number', 'id' ) ) ),
-				'{order_total}'    => $this->text( $this->attr( $payment, array( 'total' ) ) ),
-				'{order_status}'   => $this->text( $this->attr( $payment, array( 'status' ) ) ),
+				'{order_number}'   => $this->text( $number ),
+				'{order_total}'    => $this->text( $total ),
+				'{order_status}'   => $this->text( $status ),
 				'{tracking_link}'  => '',
 				'{customer_phone}' => '',
 			),

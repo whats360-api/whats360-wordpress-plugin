@@ -7,6 +7,9 @@ From this point on, this file together with [CHANGELOG.md](CHANGELOG.md) and the
 | Version | Release date | Update type | Status | Release files |
 |---|---|---|---|---|
 | 1.2.0 | In test, not yet published | Minor: new AI tab and AI writer | Not submitted to WordPress.org | Not attached: awaiting release approval |
+| 1.1.10 | December 10, 2026 | Patch: filled-length guard, amount parsing, retry description | Uploaded to WordPress.org on December 10, 2026, as an update to the existing submission; directory review pending | GitHub Release v1.1.10 |
+| 1.1.9 | Not published | Patch: delivery, money and log work, listed in the plugin readme | Not released; replaced by 1.1.10 | Not archived |
+| 1.1.8 | Not published | Patch: queued-send payload, admin-created orders | Not released; replaced by 1.1.9 | Not archived |
 | 1.1.7 | December 7, 2026 | Patch: delivery, duplicate guard, FluentCart and SureCart events | Uploaded to WordPress.org, under review | GitHub Release v1.1.7 |
 | 1.1.5 | December 6, 2026 | Patch: Terms of Use tab | Uploaded to WordPress.org, superseded | Not archived |
 | 1.0.0 | December 6, 2026 | First release | Uploaded to WordPress.org, superseded | Not archived |
@@ -20,6 +23,35 @@ From this point on, this file together with [CHANGELOG.md](CHANGELOG.md) and the
 - Upgrade requirement: none. The settings option and the log table are read as they are.
 - Distribution: not submitted. The build has been installed and exercised on a test site.
 - Public release files: none attached until the release is approved.
+
+## 1.1.10 - December 10, 2026
+
+- Version number: 1.1.10
+- Update type: patch. Fixes only; no change to the saved settings or the log table.
+- Fixed: a finished message is measured after its variables are filled and refused when it is too long, with one line in the Log; an amount with more than one dot and no thousands group is written as it arrived instead of losing every dot but the last.
+- Changed: the retry setting's description says what actually happens; the campaign and template help state that the service fills `{{name}}` and `{{phone}}` per recipient.
+- Compatibility: WordPress 6.0+, PHP 7.4+, tested up to WordPress 7.2.
+- Upgrade requirement: none. The settings option and the log table are read as they are.
+- Distribution: uploaded to WordPress.org on December 10, 2026, as an update to the existing submission; directory review pending.
+- Public release file: the ZIP uploaded to WordPress.org, 183,752 bytes, attached to the GitHub Release v1.1.10.
+
+## 1.1.9 - not published
+
+- Version number: 1.1.9
+- Update type: patch. Fixes only.
+- Not released: 1.1.9 was built and replaced by 1.1.10 before it was submitted. Its full change list is in the plugin readme, `src/readme.txt`.
+- Compatibility: WordPress 6.0+, PHP 7.4+.
+- Upgrade requirement: none.
+- Public release file: none.
+
+## 1.1.8 - not published
+
+- Version number: 1.1.8
+- Update type: patch. Fixes only.
+- Not released: replaced by 1.1.9 and then 1.1.10. Its change list is in the plugin readme, `src/readme.txt`.
+- Compatibility: WordPress 6.0+, PHP 7.4+.
+- Upgrade requirement: none.
+- Public release file: none.
 
 ## 1.1.7 - December 7, 2026
 

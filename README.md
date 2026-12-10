@@ -2,9 +2,9 @@
 
 Whats360 Notifications connects a WordPress site to your own Whats360 account and sends chat messages when something happens on the site: a new order, an order status change, a new post, a new comment, a new user, or anything your own code hands to the plugin. It also sends messages by hand and runs campaigns from the same screen.
 
-- Current version: **1.1.7**, package `notivane-order-alerts-1.1.7.zip`, 110,329 bytes
+- Current version: **1.1.10**, package `notivane-order-alerts-1.1.10.zip`, 183,752 bytes
 - Licence: GPL-2.0-or-later
-- Platform: WordPress 6.0 or later, PHP 7.4 or later, tested up to WordPress 7.1
+- Platform: WordPress 6.0 or later, PHP 7.4 or later, tested up to WordPress 7.2
 - Author: Whats360, https://whats360.live
 
 The plugin's name inside WordPress and on WordPress.org is **Notivane Order Alerts** (slug `notivane-order-alerts`, text domain `notivane-order-alerts`, admin menu entry **Order Alerts**). This repository documents that plugin.
@@ -18,13 +18,13 @@ Support: https://whats360.live/user/tickets
 
 | Where to go | Address |
 |---|---|
-| User guide, PDF | https://github.com/whats360-api/whats360-wordpress-plugin/releases/download/v1.1.7/Notivane-Order-Alerts-1.1.7-User-Guide.pdf |
-| Download the plugin | https://github.com/whats360-api/whats360-wordpress-plugin/releases/download/v1.1.7/notivane-order-alerts-1.1.7.zip |
-| Release notes | https://github.com/whats360-api/whats360-wordpress-plugin/releases/tag/v1.1.7 |
+| User guide, PDF | https://github.com/whats360-api/whats360-wordpress-plugin/releases/download/v1.1.7/Notivane-Order-Alerts-1.1.7-User-Guide.pdf (the 1.1.7 edition; the 1.1.10 release carries the package only) |
+| Download the plugin | https://github.com/whats360-api/whats360-wordpress-plugin/releases/download/v1.1.10/notivane-order-alerts-1.1.10.zip |
+| Release notes | https://github.com/whats360-api/whats360-wordpress-plugin/releases/tag/v1.1.10 |
 | Product page | https://affiegy.com/whats360-notifications/ |
 | Whats360 | https://whats360.live |
 
-The plugin ships no update mechanism of its own: no update filter, no bundled updater, no self-hosted update endpoint. A site gets a new version when WordPress.org serves one for the slug `notivane-order-alerts`. Version 1.1.7 was uploaded to WordPress.org on 7 December 2026 and is under review there, so until that review finishes the only installable file is the release asset above. See [docs/updates.md](docs/updates.md).
+The plugin ships no update mechanism of its own: no update filter, no bundled updater, no self-hosted update endpoint. A site gets a new version when WordPress.org serves one for the slug `notivane-order-alerts`. Version 1.1.10 was uploaded to WordPress.org on 10 December 2026 and is under review there, so until that review finishes the only installable file is the release asset above. See [docs/updates.md](docs/updates.md).
 
 ---
 
@@ -80,7 +80,7 @@ What a shop owner or site owner gets:
 
 ### Step 1. Install and activate
 
-Plugins, Add New Plugin, Upload Plugin, choose `notivane-order-alerts-1.1.7.zip`, press **Install Now**, then **Activate**. The plugin creates its own log table and stores its default settings; nothing else on the site is touched.
+Plugins, Add New Plugin, Upload Plugin, choose `notivane-order-alerts-1.1.10.zip`, press **Install Now**, then **Activate**. The plugin creates its own log table and stores its default settings; nothing else on the site is touched.
 
 ### Step 2. Paste the token
 
@@ -127,14 +127,14 @@ Place a small order in the store, then open the **Log** tab. The newest row shou
 
 ## 4. What is coming next
 
-- **The WordPress.org listing.** 1.1.7 was uploaded to WordPress.org on 7 December 2026 and is under review. While a plugin is in review, WordPress.org has no source repository for it and no update to serve, so the plugin directory entry and automatic updates arrive when that review finishes. Nothing else is needed from you for that.
-- **Nothing else is held back.** The 1.1.7 build has no finished feature waiting for a later version.
+- **The WordPress.org listing.** 1.1.10 was uploaded to WordPress.org on 10 December 2026 and is under review. While a plugin is in review, WordPress.org has no source repository for it and no update to serve, so the plugin directory entry and automatic updates arrive when that review finishes. Nothing else is needed from you for that.
+- **Nothing else is held back.** The 1.1.10 build has no finished feature waiting for a later version.
 
 Nothing in this list has a date.
 
 ## 5. Stability: what happens when things go wrong
 
-This is the part that decides whether you can trust the plugin on a live site. Each answer below is what the 1.1.7 code does.
+This is the part that decides whether you can trust the plugin on a live site. Each answer below is what the 1.1.10 code does.
 
 ### When the network drops or the service does not answer
 
@@ -190,7 +190,7 @@ Whats360 ships three plugins. They share the same settings shape, the same two w
 
 | Plugin | Platform and store | Repository | Package |
 |---|---|---|---|
-| Whats360 Notifications for WordPress (this repository) | WordPress 6.0 or later, with or without a store. WooCommerce, Easy Digital Downloads, SureCart, FluentCart, Ecwid, MemberPress, WP Simple Pay, Salla and Zid each get their own tab | https://github.com/whats360-api/whats360-wordpress-plugin | `notivane-order-alerts-1.1.7.zip` |
+| Whats360 Notifications for WordPress (this repository) | WordPress 6.0 or later, with or without a store. WooCommerce, Easy Digital Downloads, SureCart, FluentCart, Ecwid, MemberPress, WP Simple Pay, Salla and Zid each get their own tab | https://github.com/whats360-api/whats360-wordpress-plugin | `notivane-order-alerts-1.1.10.zip` |
 | Whats360 Order Alerts for Joomla | Joomla 5 or 6 with HikaShop | https://github.com/whats360-api/whats360-joomla-plugin | `pkg_whats360_order_alerts-1.5.23.zip` |
 | Whats360 Order Alerts for VirtueMart | Joomla 5 with VirtueMart | https://github.com/whats360-api/whats360-virtuemart-plugin | `pkg_whats360_vm_alerts-1.0.1.zip` |
 
@@ -213,7 +213,7 @@ Whats360 ships three plugins. They share the same settings shape, the same two w
 
 | Requirement | Value |
 |---|---|
-| WordPress | 6.0 or later, tested up to 7.1 |
+| WordPress | 6.0 or later, tested up to 7.2 |
 | PHP | 7.4 or later |
 | Whats360 account | an account and its API token |
 | A device | a device on that account to send from |
@@ -367,7 +367,7 @@ The custom message event has to be switched on in the Templates tab before the h
 
 GPL-2.0-or-later. The full text is in [LICENSE](LICENSE).
 
-Current version **1.1.7**, released on this repository and uploaded to WordPress.org on 7 December 2026. The version in the plugin header, the `Stable tag` in `readme.txt`, the changelog entry and the tag carry the same number.
+Current version **1.1.10**, released on this repository and uploaded to WordPress.org on 10 December 2026. The version in the plugin header, the `Stable tag` in `readme.txt`, the changelog entry and the tag carry the same number.
 
 Full history: [CHANGELOG.md](CHANGELOG.md) and [RELEASE_HISTORY.md](RELEASE_HISTORY.md).
 
@@ -386,13 +386,13 @@ Full history: [CHANGELOG.md](CHANGELOG.md) and [RELEASE_HISTORY.md](RELEASE_HIST
 | [SECURITY.md](SECURITY.md) | How the plugin handles tokens and data |
 | [docs/hooks-and-events.md](docs/hooks-and-events.md) | The public hooks, the event keys, the webhook routes and the duplicate guard |
 | [docs/api-integration.md](docs/api-integration.md) | The API client: address, authentication, redaction, what leaves the site |
-| [docs/updates.md](docs/updates.md) | How a site gets a new version, and where 1.1.7 stands on WordPress.org |
+| [docs/updates.md](docs/updates.md) | How a site gets a new version, and where 1.1.10 stands on WordPress.org |
 | [docs/source-structure.md](docs/source-structure.md) | The source tree, the classes and the path a message takes |
 | [docs/package-files.md](docs/package-files.md) | Every file in the installable ZIP |
 | [docs/public-sources.md](docs/public-sources.md) | Where every fact in this repository comes from |
 | [docs/release-process.md](docs/release-process.md) | The protocol every future release follows |
 
-The plugin's source is in [`src/`](src): the published 1.1.7 build, unpacked and unchanged. [docs/source-structure.md](docs/source-structure.md) records exactly where that tree came from, with its size and SHA-256.
+The plugin's source is in [`src/`](src): the 1.1.10 build, unpacked and unchanged. [docs/source-structure.md](docs/source-structure.md) records exactly where that tree came from, with its size and SHA-256.
 
 ## 15. Support
 

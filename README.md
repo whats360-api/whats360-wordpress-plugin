@@ -18,7 +18,7 @@ Support: https://whats360.live/user/tickets
 
 | Where to go | Address |
 |---|---|
-| User guide, PDF, Arabic, 1.1.10 | [docs/guides/notivane-order-alerts-1.1.10-ar.pdf](docs/guides/notivane-order-alerts-1.1.10-ar.pdf) - 62 pages, the 1.1.10 edition |
+| User guide, PDF, Arabic, 1.1.10 | [docs/guides/1-notivane-order-alerts-1.1.10-ar.pdf](docs/guides/1-notivane-order-alerts-1.1.10-ar.pdf) - 62 pages, the 1.1.10 edition |
 | User guide, text, Arabic | [docs/ar/GUIDE.md](docs/ar/GUIDE.md), in this repository, next to the 1.1.10 source |
 | User guide, text, English | [docs/en/GUIDE.md](docs/en/GUIDE.md) and [USER_GUIDE.md](USER_GUIDE.md), in this repository |
 | Download the plugin | https://github.com/whats360-api/whats360-wordpress-plugin/releases/download/v1.1.10/notivane-order-alerts-1.1.10.zip |

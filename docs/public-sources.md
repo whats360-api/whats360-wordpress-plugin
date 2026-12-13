@@ -21,4 +21,4 @@ Every fact in this repository comes from one of these sources. Where two sources
 - Account identifiers, account e-mail addresses and dashboard links from the publishing record.
 - Review identifiers, internal ticket references and internal file names used by the distribution channels.
 - Any token, key, password or webhook secret.
-- Customer data, message logs and phone numbers other than the public support number 201030741766.
+- Customer data, message logs and phone numbers other than the public support number 201234567890.

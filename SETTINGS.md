@@ -18,7 +18,7 @@ Every setting in the plugin, with its type, its default and what it does. Settin
 | Keep log entries for | number, 1 to 365 days | 30 | A daily task deletes log entries older than this. The same note is shown on the Log tab. |
 | Webhook key | text | empty | The shared secret Salla, Zid or Ecwid must send with their webhook, in the `X-W360n-Key` header or as `?key=` on the address. Empty means the webhook endpoints stay closed: a request that arrives without the key is rejected with 401. Create one with the **Generate a key** button, then paste the address shown on the webhook tab. Generating a new key replaces the old one, so the address has to be updated in the platform too. |
 | Sandbox mode | on or off | off | Adds `sandbox=true` to every request, so the service answers without sending. A banner stays visible on every plugin screen while it is on. |
-| Support number | text | 201030741766 | The number the Contact support button opens, with the site name, site address, plugin version and current page already written into the message. |
+| Support number | text | 201234567890 | The number the Contact support button opens, with the site name, site address, plugin version and current page already written into the message. |
 | Terms acceptance | checkbox | unticked | Required before anything is sent. The time of the acceptance is stored with the settings. |
 
 ## AI tab

@@ -571,7 +571,7 @@ class W360N_Admin {
 		W360N_UI::form_close();
 
 		W360N_UI::form_open( 'w360n_test_send', 'w360n_test_send', array(), 'w360n-inline' );
-		echo '<input type="text" name="phone" class="regular-text" placeholder="201030741766" aria-label="' . esc_attr__( 'Phone number', 'notivane-order-alerts' ) . '" /> ';
+		echo '<input type="text" name="phone" class="regular-text" placeholder="201234567890" aria-label="' . esc_attr__( 'Phone number', 'notivane-order-alerts' ) . '" /> ';
 		W360N_UI::device_select( 'device', W360N_Settings::default_device(), 'w360n-test-device', '' );
 		echo ' ';
 		submit_button( __( 'Send test message', 'notivane-order-alerts' ), 'secondary', 'submit', false );
@@ -582,10 +582,10 @@ class W360N_Admin {
 		echo '<hr />';
 		echo '<h2>' . esc_html__( 'The generic hook', 'notivane-order-alerts' ) . '</h2>';
 		echo '<p>' . esc_html__( 'Any plugin, form plugin or custom code can send a message through the notification service with one call:', 'notivane-order-alerts' ) . '</p>';
-		echo '<pre>' . esc_html( "do_action( 'w360n_send', 'Your message text', '201030741766' );" ) . '</pre>';
+		echo '<pre>' . esc_html( "do_action( 'w360n_send', 'Your message text', '201234567890' );" ) . '</pre>';
 		echo '<p>' . esc_html__( 'Recipients are optional: leave them out to use the default recipients. The message text supports the placeholder {site_name}.', 'notivane-order-alerts' ) . '</p>';
 		echo '<p>' . esc_html__( 'For more control, pass an array. Any extra key becomes a placeholder:', 'notivane-order-alerts' ) . '</p>';
-		echo '<pre>' . esc_html( "do_action( 'w360n_notify', array(\n    'message'    => 'Order {order_number} is ready for pickup.',\n    'recipients' => '201030741766',\n    'data'       => array( '{order_number}' => '1042' ),\n) );" ) . '</pre>';
+		echo '<pre>' . esc_html( "do_action( 'w360n_notify', array(\n    'message'    => 'Order {order_number} is ready for pickup.',\n    'recipients' => '201234567890',\n    'data'       => array( '{order_number}' => '1042' ),\n) );" ) . '</pre>';
 		echo '<p>' . esc_html__( 'The custom message event has to be switched on in the Templates tab.', 'notivane-order-alerts' ) . '</p>';
 	}
 
@@ -1315,7 +1315,7 @@ class W360N_Admin {
 			$settings['retention_days'] = isset( $_POST['retention_days'] ) ? max( 1, min( 365, (int) $_POST['retention_days'] ) ) : 30;
 			$settings['sandbox']        = empty( $_POST['sandbox'] ) ? 0 : 1;
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- every non-digit is removed here.
-			$settings['support_number'] = isset( $_POST['support_number'] ) ? preg_replace( '/\D+/', '', (string) wp_unslash( $_POST['support_number'] ) ) : '201030741766';
+			$settings['support_number'] = isset( $_POST['support_number'] ) ? preg_replace( '/\D+/', '', (string) wp_unslash( $_POST['support_number'] ) ) : '201234567890';
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- every non-digit is removed below.
 			$settings['default_country_code'] = isset( $_POST['default_country_code'] ) ? substr( preg_replace( '/\D+/', '', (string) wp_unslash( $_POST['default_country_code'] ) ), 0, 3 ) : '';
 			$settings['send_to_default']      = empty( $_POST['send_to_default'] ) ? 0 : 1;
@@ -1597,7 +1597,7 @@ class W360N_Admin {
 					/* translators: %s: phone number. */
 					: sprintf( __( 'Rejected: %s is not a usable phone number, so the test message was not sent.', 'notivane-order-alerts' ), $phone )
 			);
-			W360N_UI::flash( 'error', __( 'Enter a phone number with the country code, for example 201030741766.', 'notivane-order-alerts' ) );
+			W360N_UI::flash( 'error', __( 'Enter a phone number with the country code, for example 201234567890.', 'notivane-order-alerts' ) );
 			wp_safe_redirect( W360N_UI::url( 'general' ) );
 			exit;
 		}

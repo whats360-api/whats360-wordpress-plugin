@@ -32,9 +32,9 @@ Ten more tabs do the rest. Connection holds the token and the settings, and the 
 
 The generic hook lets any other plugin or custom code send a message:
 
-`do_action( 'w360n_send', 'Your message text', '201234567890' );`
+`do_action( 'w360n_send', 'Your message text', '201030741766' );`
 
-`do_action( 'w360n_notify', array( 'message' => 'Order {order_number} is ready.', 'recipients' => '201234567890', 'data' => array( '{order_number}' => '1042' ) ) );`
+`do_action( 'w360n_notify', array( 'message' => 'Order {order_number} is ready.', 'recipients' => '201030741766', 'data' => array( '{order_number}' => '1042' ) ) );`
 
 Messages are retried when the network or the service fails, and every message is recorded in the Log tab as one row, with the number of attempts, its status, HTTP code and error. An event that is not sent is recorded too, with the reason.
 

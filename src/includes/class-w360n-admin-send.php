@@ -133,7 +133,7 @@ class W360N_Admin_Send {
 
 		echo '<tr><th scope="row"><label for="w360n-' . esc_attr( $type ) . '-phone">' . esc_html__( 'Recipient', 'notivane-order-alerts' ) . '</label></th><td>';
 		printf(
-			'<input type="text" class="regular-text" id="w360n-%1$s-phone" name="phone" placeholder="201030741766" required />',
+			'<input type="text" class="regular-text" id="w360n-%1$s-phone" name="phone" placeholder="201234567890" required />',
 			esc_attr( $type )
 		);
 		echo '</td></tr>';
@@ -250,7 +250,7 @@ class W360N_Admin_Send {
 					/* translators: %s: phone number. */
 					: sprintf( __( 'Rejected: %s is not a usable phone number, so nothing was sent.', 'notivane-order-alerts' ), $phone )
 			);
-			W360N_UI::flash( 'error', __( 'Enter a phone number with the country code, for example 201030741766.', 'notivane-order-alerts' ) );
+			W360N_UI::flash( 'error', __( 'Enter a phone number with the country code, for example 201234567890.', 'notivane-order-alerts' ) );
 			wp_safe_redirect( W360N_UI::url( 'send' ) );
 			exit;
 		}

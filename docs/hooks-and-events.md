@@ -5,11 +5,11 @@
 Any plugin or custom code can send through this plugin:
 
 ```php
-do_action( 'w360n_send', 'Your message text', '201234567890' );
+do_action( 'w360n_send', 'Your message text', '201030741766' );
 
 do_action( 'w360n_notify', array(
     'message'    => 'Order {order_number} is ready.',
-    'recipients' => '201234567890',
+    'recipients' => '201030741766',
     'data'       => array( '{order_number}' => '1042' ),
 ) );
 ```

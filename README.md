@@ -13,7 +13,7 @@ The plugin's name inside WordPress and on WordPress.org is **Notivane Order Aler
 
 Website: https://whats360.live
 Email: info@whats360.live
-WhatsApp: +201030741766
+WhatsApp: +201234567890
 Support: https://whats360.live/user/tickets
 
 | Where to go | Address |
@@ -301,7 +301,7 @@ A campaign uses a second set, with double braces. The service fills the first tw
 | Keep log entries for | number, 1 to 365 days | 30 | A daily task deletes log entries older than this |
 | Webhook key | text | empty | The shared secret Salla, Zid or Ecwid must send with their webhook, in the `X-W360n-Key` header or as `?key=` on the address. Empty means the webhook endpoints stay closed and a request without the key is rejected with 401. **Generate a key** creates one; generating a new key replaces the old one, so the address has to be updated in the platform too |
 | Sandbox mode | on/off | off | Adds `sandbox=true` to every request, so the service answers without sending. A banner stays visible on every plugin screen while it is on |
-| Support number | text | 201030741766 | The number the Contact support button opens, with the site name, site address, plugin version and current page already written into the message |
+| Support number | text | 201234567890 | The number the Contact support button opens, with the site name, site address, plugin version and current page already written into the message |
 | Terms acceptance | checkbox | unticked | Required before anything is sent. The time of the acceptance is stored with the settings |
 
 ### The AI tab
@@ -373,11 +373,11 @@ The **Reports** tab builds its counts from the same table, per device, per event
 Any other plugin or custom code can send a message through the plugin:
 
 ```php
-do_action( 'w360n_send', 'Your message text', '201030741766' );
+do_action( 'w360n_send', 'Your message text', '201234567890' );
 
 do_action( 'w360n_notify', array(
     'message'    => 'Order {order_number} is ready.',
-    'recipients' => '201030741766',
+    'recipients' => '201234567890',
     'data'       => array( '{order_number}' => '1042' ),
 ) );
 ```
@@ -438,7 +438,7 @@ The plugin's source is in [`src/`](src): the 1.1.10 build, unpacked and unchange
 - Account and dashboard: https://whats360.live/user/
 - Open a ticket: https://whats360.live/user/tickets
 - Product page: https://affiegy.com/whats360-notifications/
-- WhatsApp support: 201030741766
+- WhatsApp support: 201234567890
 - Whats360 terms: https://affiegy.com/whats360-terms/
 - Whats360 privacy policy: https://whats360.live/privacy
 

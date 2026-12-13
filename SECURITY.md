@@ -27,6 +27,6 @@ Report a suspected vulnerability privately to support before writing about it an
 
 ## This repository
 
-This repository is public. It carries no tokens, no keys, no passwords, no webhook secrets, no customer data, no phone numbers other than the public support number, and no internal dashboard links. The one number that appears anywhere in this repository is the public support number 201030741766.
+This repository is public. It carries no tokens, no keys, no passwords, no webhook secrets, no customer data, no phone numbers other than the public support number, and no internal dashboard links. The one number that appears anywhere in this repository is the public support number 201234567890.
 
 Release files attached to GitHub Releases are the official plugin packages, unchanged. They are published under the GNU General Public License version 2 or later, which permits redistribution.

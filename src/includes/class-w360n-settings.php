@@ -125,7 +125,7 @@ class W360N_Settings {
 			'limit_messages'  => 1000,
 			'limit_requests'  => 10000,
 			'limit_campaigns' => 100,
-			'support_number'  => '201234567890',
+			'support_number'  => '201030741766',
 			'default_country_code' => self::suggested_country_code(),
 			'send_to_default'      => 0,
 			'skip_without_customer_phone' => 0,

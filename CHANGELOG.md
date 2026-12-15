@@ -128,6 +128,5 @@ Release dates are the dates the version was uploaded to its distribution channel
 ### Added
 - First version uploaded to WordPress.org.
 
-[1.2.0]: https://github.com/whats360-api/whats360-wordpress-plugin/releases/tag/v1.2.0
 [1.1.10]: https://github.com/whats360-api/whats360-wordpress-plugin/releases/tag/v1.1.10
 [1.1.7]: https://github.com/whats360-api/whats360-wordpress-plugin/releases/tag/v1.1.7
